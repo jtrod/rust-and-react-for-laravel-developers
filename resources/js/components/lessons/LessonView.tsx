@@ -22,8 +22,8 @@ export default function LessonView({ lesson, position, trackLength, todo, previo
         <article className="flex min-w-0 flex-col gap-12">
             <header className="flex flex-col gap-6">
                 <div className="flex flex-col gap-2">
-                    <p className={`text-xs font-bold tracking-[0.12em] uppercase ${track.text}`}>
-                        {track.title} · Lesson {position} of {trackLength}
+                    <p className="text-sm text-muted">
+                        {track.title}, lesson {position} of {trackLength}
                     </p>
                     <h1 className="font-display text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
                         {lesson.title}
@@ -56,7 +56,7 @@ export default function LessonView({ lesson, position, trackLength, todo, previo
                     </ul>
                 </section>
 
-                <section className={`self-start rounded-xl border-t-4 ${track.border} bg-surface p-6 shadow-sm`}>
+                <section className={`self-start rounded-md ${track.tint} p-6`}>
                     <h2 className="mb-3 font-display text-2xl font-semibold">Try it</h2>
                     <p className="leading-relaxed">
                         <RichText text={lesson.exercise} />
@@ -77,11 +77,15 @@ function PhrasePair({ lesson }: { lesson: Lesson }) {
     const from = lesson.track === 'react' ? lesson.flavor : 'PHP';
 
     return (
-        <dl className="grid max-w-4xl grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2 rounded-xl border border-rule bg-surface px-4 py-4 font-mono text-sm shadow-sm sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:gap-x-4 sm:px-6 sm:text-base">
-            <dt className="font-sans text-xs font-bold tracking-[0.12em] text-php uppercase">{from}</dt>
-            <dd className="overflow-x-auto whitespace-pre text-ink/60">{lesson.phrase.from}</dd>
-            <dt className={`font-sans text-xs font-bold tracking-[0.12em] uppercase ${track.text}`}>{track.to}</dt>
-            <dd className="overflow-x-auto font-medium whitespace-pre">{lesson.phrase.to}</dd>
+        <dl className="grid max-w-4xl grid-cols-[minmax(0,1fr)] items-baseline gap-x-6 border-y border-rule py-5 sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:gap-y-3">
+            <dt className="font-sans text-sm font-bold text-php">{from}</dt>
+            <dd className="mb-3 overflow-x-auto font-mono text-sm whitespace-pre text-muted sm:mb-0 sm:text-base">
+                {lesson.phrase.from}
+            </dd>
+            <dt className={`font-sans text-sm font-bold ${track.text}`}>{track.to}</dt>
+            <dd className="overflow-x-auto font-mono text-base font-medium whitespace-pre sm:text-xl">
+                {lesson.phrase.to}
+            </dd>
         </dl>
     );
 }

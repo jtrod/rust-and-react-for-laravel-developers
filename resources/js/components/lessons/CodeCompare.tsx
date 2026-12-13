@@ -12,7 +12,7 @@ export default function CodeCompare({ lesson }: Props) {
     const track = TRACKS[lesson.track];
 
     return (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid divide-y divide-rule overflow-hidden rounded-md border border-rule bg-surface xl:grid-cols-2 xl:divide-x xl:divide-y-0">
             <Pane title={left.label} swatch="bg-php">
                 <CodeBlock code={left.code} tall />
             </Pane>
@@ -77,8 +77,8 @@ interface PaneProps {
 
 function Pane({ title, swatch, extra, children }: PaneProps) {
     return (
-        <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-rule bg-surface shadow-sm">
-            <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-4 py-3">
+        <section className="flex min-w-0 flex-col">
+            <header className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule bg-paper/60 px-4 py-2">
                 <h3 className="flex items-center gap-2 text-sm font-bold">
                     <span className={`size-2.5 rounded-sm ${swatch}`} />
                     {title}

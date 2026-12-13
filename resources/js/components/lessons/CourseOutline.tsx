@@ -72,7 +72,7 @@ export default function CourseOutline({ lessons, current, progress, onSelect }: 
                                             aria-current={active ? 'page' : undefined}
                                             className={`flex w-full items-center gap-3 rounded-md border-l-[3px] py-1.5 pr-2 pl-2.5 text-left text-[15px] leading-snug ${
                                                 active
-                                                    ? `${style.border} bg-surface font-bold shadow-sm`
+                                                    ? `${style.border} bg-surface font-bold`
                                                     : 'border-transparent text-ink/80 hover:bg-surface/70 hover:text-ink'
                                             }`}
                                         >

@@ -19,7 +19,7 @@ export default function TodoPanel({ todos }: Props) {
     return (
         <section
             aria-labelledby="todos-heading"
-            className="flex flex-col gap-4 rounded-xl border border-rule bg-surface p-6 shadow-sm"
+            className="flex flex-col gap-4 rounded-md border border-rule bg-surface p-6"
         >
             <div>
                 <h2 id="todos-heading" className="font-display text-2xl font-semibold">
