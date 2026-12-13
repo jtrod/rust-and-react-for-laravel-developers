@@ -1,0 +1,1412 @@
+import cargoToml from '/Cargo.toml?raw';
+import todosMigration from '/database/migrations/2026_12_13_154655_create_todos_table.rs?raw';
+import seeders from '/database/seeders/mod.rs?raw';
+import appRs from '/src/app.rs?raw';
+import completedTodosRs from '/src/http/handlers/completed_todos.rs?raw';
+import todosRs from '/src/http/handlers/todos.rs?raw';
+import inertiaMiddlewareRs from '/src/http/middleware/handle_inertia_requests.rs?raw';
+import libRs from '/src/lib.rs?raw';
+import todoModelRs from '/src/models/todo.rs?raw';
+import webRs from '/src/routes/web.rs?raw';
+import lessonsTestRs from '/tests/lessons.rs?raw';
+import rustBasicsRs from '/tests/rust_basics.rs?raw';
+import todosTestRs from '/tests/todos.rs?raw';
+import tsBasicsTs from '/tests/ts_basics.test.ts?raw';
+
+import codeCompareTsx from '@/components/lessons/CodeCompare.tsx?raw';
+import todoPanelTsx from '@/components/todos/TodoPanel.tsx?raw';
+import newTodoFormTsx from '@/components/todos/NewTodoForm.tsx?raw';
+import todoFiltersTsx from '@/components/todos/TodoFilters.tsx?raw';
+import todoItemTsx from '@/components/todos/TodoItem.tsx?raw';
+import useSelectedLessonTs from '@/hooks/useSelectedLesson.ts?raw';
+import appLayoutTsx from '@/layouts/AppLayout.tsx?raw';
+import lessonsIndexTsx from '@/pages/Lessons/Index.tsx?raw';
+import indexTsx from '@/pages/Todos/Index.tsx?raw';
+import typesTs from '@/types/index.ts?raw';
+import type { Lesson, LessonStatus, Todo } from '@/types';
+
+const code = (strings: TemplateStringsArray, ...values: unknown[]) => String.raw(strings, ...values).trim();
+
+const MIGRATION = 'database/migrations/2026_12_13_154655_create_todos_table.rs';
+
+export const lessons: Lesson[] = [
+    {
+        track: 'rust-basics',
+        slug: 'rust-variables',
+        phrase: { from: '$count = 0; $count++;', to: 'let mut count = 0; count += 1;' },
+        title: 'Variables & types',
+        intro: 'PHP variables can hold anything and change at any time. Rust bindings are typed, immutable by default, and the compiler infers most of the types for you.',
+        php: code`
+$title = 'Learn Rust';
+$count = 0;
+$count++;
+
+$todos = 3; // int
+$progress = 0.5; // float
+$done = $todos > 2; // bool
+
+$completed = 2;
+$total = 3;
+$completed / $total; // 0.666…: the int silently became a float
+intdiv($completed, $total); // 0
+
+$input = ' 42 ';
+$input = (int) trim($input);
+
+const MAX_TITLE = 255;`,
+        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod variables' }],
+        concepts: [
+            'Every basics lesson is a module in `tests/rust_basics.rs`. `cargo test --test rust_basics variables` runs just this one. Change a value in an `assert_eq!` and watch it fail.',
+            '`let` declares a binding that cannot change. Write `let mut` when it must. The compiler complains if you forget `mut`, and warns if you add it for nothing.',
+            'Types are inferred from the value, so `let inferred = 42;` is an `i32`. Annotate with `let todos: u32 = 3;` when you want a specific type.',
+            'Integers come in sizes and signs: `i32`, `u32`, `u64`, and `usize` for lengths and indexes. Floats are `f64`. PHP has one `int` and one `float`.',
+            'Nothing is converted for you. `2 / 3` between integers is `0`, and adding a `u32` to an `f64` does not compile. Convert explicitly with `as f64`.',
+            'Shadowing: `let input = input.trim();` declares a new binding with the same name, even with a new type. It is how you go from text to number without `$inputString` and `$inputNumber`.',
+            '`const MAX_TITLE: usize = 255;` always has a type, and its value is known at compile time.',
+        ],
+        exercise:
+            'In `bindings_are_immutable_unless_marked_mut`, remove `mut` and run `cargo test --test rust_basics variables`. Read error E0384, "cannot assign twice to immutable variable", then put `mut` back.',
+    },
+    {
+        track: 'rust-basics',
+        slug: 'rust-strings',
+        phrase: { from: '"{$name} has {$count} todos"', to: 'format!("{name} has {count} todos")' },
+        title: 'Strings',
+        intro: 'PHP has one string type. Rust has two: `String`, which owns its text and can grow, and `&str`, a borrowed view of text that lives somewhere else.',
+        php: code`
+$borrowed = 'todo';
+$owned = 'my ';
+$owned .= $borrowed;
+
+$message = "{$name} has {$count} todos";
+
+trim('  Learn Rust  ');
+strtoupper('Learn Rust');
+str_contains($title, 'Rust');
+str_replace('Rust', 'React', $title);
+
+function shout(string $text): string
+{
+    return strtoupper($text).'!';
+}`,
+        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod strings' }],
+        concepts: [
+            'A literal like `"todo"` is a `&str`: borrowed text baked into the program. `String::from("my ")` or `"my ".to_string()` makes an owned `String` you can change.',
+            '`.push_str()` is `.=`. Joining with `+` exists but uses up the left-hand `String`, so prefer `format!`.',
+            '`format!("{name} has {count} todos")` is interpolation. `{name}` reads a variable in scope, and `{task:?}` prints debug output, a bit like `var_dump`.',
+            'String functions are methods: `trim()`, `to_uppercase()`, `contains()`, `replace()`. There is no global `str_*` family.',
+            'Take `&str` in parameters and return `String`. A `&String` turns into a `&str` automatically, so `shout(&owned)` and `shout("done")` both work.',
+            'Strings are UTF-8 and cannot be indexed with `title[0]`, because one character can take several bytes. Walk characters with `title.chars()`.',
+        ],
+        exercise:
+            'Add a test that builds `"3 of 5 lessons learned"` with `format!` from two `u32` variables. Then try `let first = "Rust"[0];` and read why it does not compile.',
+    },
+    {
+        track: 'rust-basics',
+        slug: 'rust-control-flow',
+        phrase: {
+            from: "$label = $count === 1 ? 'todo' : 'todos';",
+            to: 'let label = if count == 1 { "todo" } else { "todos" };',
+        },
+        title: 'Control flow & match',
+        intro: "Rust's `if`, `match` and `loop` are expressions that produce a value, so the ternary operator and many temporary variables disappear.",
+        php: code`
+$label = $completed === 1 ? 'todo' : 'todos';
+
+$status = match (true) {
+    $completed === 0 => 'not started',
+    $completed === $total => 'finished',
+    default => 'in progress',
+};
+
+$sum = 0;
+foreach (range(1, 3) as $n) {
+    $sum += $n;
+}
+
+$attempts = 0;
+while (true) {
+    $attempts++;
+
+    if ($attempts === 3) {
+        $result = $attempts * 10;
+        break;
+    }
+}`,
+        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod control_flow' }],
+        concepts: [
+            '`if` returns a value, so `let label = if … { "todo" } else { "todos" };` replaces the ternary. Conditions need no parentheses, but they must be a real `bool`: `if count { … }` does not compile.',
+            '`==` only compares values of the same type, so there is no `==` versus `===`. Comparing a `u32` with a `&str` is a compile error.',
+            "`match` is PHP 8's `match` with patterns: ranges like `1..=9`, guards like `n if n == total`, and `_` for `default`. It must cover every case, or it does not compile.",
+            '`for n in 1..=3` loops over a range: `..=` includes the end and `..` excludes it. `for todo in &todos` loops over a collection without consuming it.',
+            '`loop` runs until `break`, and `break value` makes the whole loop evaluate to that value. `while condition { … }` works as in PHP.',
+        ],
+        exercise:
+            'In `status`, delete the `_ => "in progress"` arm and run `cargo test --test rust_basics control_flow`. Error E0004, "non-exhaustive patterns", lists the numbers you no longer handle. Put the arm back.',
+    },
+    {
+        track: 'rust-basics',
+        slug: 'rust-collections',
+        phrase: {
+            from: 'collect($points)->filter(fn ($p) => $p > 2)->map(fn ($p) => $p * 2)',
+            to: 'points.into_iter().filter(|&p| p > 2).map(|p| p * 2)',
+        },
+        title: 'Vec, HashMap & iterators',
+        intro: "PHP's array is a list and a dictionary at once. Rust splits it into `Vec` for lists and `HashMap` for keyed data, and replaces `array_map` with iterator chains that read like Laravel collections.",
+        php: code`
+$titles = ['Install Rust', 'Read the book'];
+$titles[] = 'Build the todo app';
+count($titles);
+$titles[9] ?? null;
+
+$progress = [];
+$progress['rust-basics'] = true;
+$progress['react-state'] ?? null;
+
+collect([3, 8, 1, 5])
+    ->filter(fn ($p) => $p > 2)
+    ->map(fn ($p) => $p * 2)
+    ->values()
+    ->all();
+array_sum($points);
+
+collect($titles)->contains(fn ($t) => str_starts_with($t, 'Learn'));`,
+        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod collections' }],
+        concepts: [
+            '`vec![…]` creates a `Vec`, a growable list in which every item has the same type. `.push()` is `$titles[] =` and `.len()` is `count()`.',
+            '`titles[9]` panics when the index is out of range. `titles.get(9)` returns an `Option` instead (`None` here), the safe version of `?? null`.',
+            '`HashMap::new()` is the keyed array. `.get(key)` also returns an `Option`, because the key might be missing. Import it with `use std::collections::HashMap;`.',
+            '`[3, 8, 1, 5]` without `vec!` is a fixed-size array, for when the length never changes.',
+            '`.iter()` and `.into_iter()` start a lazy chain, like `collect()`. `filter`, `map`, `any`, `position`, `count` and `sum` read like Collection methods, and nothing runs until a consumer such as `.collect()` or `.sum()`.',
+            '`.collect()` needs to know what to build, so you name the target type: `let doubled: Vec<i32> = …`.',
+        ],
+        exercise:
+            'Write `fn titles_with(word: &str, titles: &[&str]) -> Vec<String>` that keeps the titles containing `word` and upper-cases them, using `filter`, `map` and `collect`. Test it with the titles from `iterator_helpers_read_like_collections`.',
+    },
+    {
+        track: 'rust-basics',
+        slug: 'rust-structs',
+        phrase: {
+            from: 'public function complete(): void { $this->done = true; }',
+            to: 'fn complete(&mut self) { self.done = true; }',
+        },
+        title: 'Structs & methods',
+        intro: 'A class becomes two parts: a `struct` that declares the data, and an `impl` block with its methods. There is no inheritance, no `new` keyword and no magic constructor.',
+        php: code`
+final class Task
+{
+    public bool $done = false;
+
+    public function __construct(public string $title) {}
+
+    public function label(): string
+    {
+        $mark = $this->done ? 'x' : ' ';
+
+        return "[{$mark}] {$this->title}";
+    }
+
+    public function complete(): void
+    {
+        $this->done = true;
+    }
+}
+
+$task = new Task('Learn structs');
+$task->complete();
+
+$copy = clone $task;
+$task == $copy;`,
+        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod structs' }],
+        concepts: [
+            'A `struct` lists typed fields. Its methods live separately in `impl Task { … }`.',
+            '`fn new(title: &str) -> Self` is a convention, not a keyword: an associated function called as `Task::new(…)`, like a static constructor.',
+            'The first parameter says what a method needs: `&self` reads, `&mut self` changes, and plain `self` uses the value up. It replaces `$this` and puts mutation in the signature.',
+            '`task.complete()` only compiles if `task` was declared with `let mut`.',
+            '`#[derive(Debug, Clone, PartialEq)]` generates `{:?}` printing, `.clone()` and `==`. PHP gives every object these; Rust makes you opt in.',
+            "Fields are private to their module unless marked `pub`. That is why the app's `Todo` model writes `pub title: String`.",
+        ],
+        exercise:
+            'Add `fn reopen(&mut self)` to `Task`, call it on a task bound with plain `let`, and read error E0596. Then fix it and add a `#[test]` that completes and reopens a task.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-tooling',
+        phrase: {
+            from: 'composer require laravel/framework',
+            to: 'cargo add laravel-rust',
+        },
+        title: 'Tooling & modules',
+        intro: 'Composer, artisan and PSR-4 autoloading have direct Rust counterparts. The biggest surprise is that nothing is autoloaded: you tell the compiler about every file.',
+        laravel: code`
+// composer.json
+{
+    "require": {
+        "php": "^8.3",
+        "laravel/framework": "^12.0"
+    },
+    "autoload": {
+        "psr-4": { "App\\": "app/" }
+    }
+}
+
+// bootstrap/app.php
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        health: '/up',
+    )
+    ->withMiddleware(function (Middleware $middleware) {
+        $middleware->web(append: [HandleInertiaRequests::class]);
+    })
+    ->create();`,
+        files: [
+            { file: 'Cargo.toml', code: cargoToml, focus: '[dependencies]' },
+            { file: 'src/lib.rs', code: libRs },
+            { file: 'src/app.rs', code: appRs, focus: 'pub fn configure' },
+        ],
+        concepts: [
+            '`Cargo.toml` is your `composer.json`, crates.io is Packagist, and `cargo add serde` is `composer require`. Features like `database-sqlite` switch optional parts of a crate on at compile time.',
+            'There is no autoloader. A file only exists once a parent declares it with `mod models;`, and `src/lib.rs` is the root of that tree (your PSR-4 map).',
+            'Everything is private by default. `pub` exports it, and `use crate::models::Todo;` imports it, like PHP `use`.',
+            '`src/app.rs` is `bootstrap/app.php`: the same `Application::configure()` builder, with Rust closures `|routing, _| { … }` instead of `function (…) { … }`.',
+            'Daily loop: `cargo check` (fast type-check), `cargo clippy` (≈ Larastan), `cargo fmt` (≈ Pint), `cargo test` (≈ `php artisan test`).',
+        ],
+        exercise:
+            'In `src/lib.rs`, comment out `pub mod models;` and run `cargo check`. Read the unresolved-import errors, then run `rustc --explain` with the error code it prints. Restore the line.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-models',
+        phrase: {
+            from: "protected $casts = ['completed_at' => 'datetime'];",
+            to: 'pub completed_at: Option<Timestamp>,',
+        },
+        title: 'Structs & Option (models)',
+        intro: 'An Eloquent model is a class whose columns live in the database. A Laravel-for-Rust model is a struct whose columns are typed fields, so the compiler knows every column.',
+        laravel: code`
+class Todo extends Model
+{
+    protected $fillable = ['title', 'lesson_slug'];
+
+    protected function casts(): array
+    {
+        return [
+            'completed_at' => 'datetime',
+        ];
+    }
+}
+
+$todo->title;         // string (hopefully)
+$todo->completed_at;  // ?Carbon: null when not done
+$todo->titel;         // typo: silently null`,
+        files: [
+            {
+                file: 'src/models/todo.rs',
+                code: todoModelRs,
+                focus: 'pub struct Todo',
+            },
+        ],
+        concepts: [
+            'A `struct` is a class that holds only data: no inheritance, no `extends Model`. The `#[model]` attribute macro generates `query()`, `find()` and `delete()`, and derives `Clone`, `Debug` and `Serialize`.',
+            'Every column is a typed field, so `todo.titel` is a compile error rather than a silent `null`.',
+            '`String` is an owned, growable string. `u64` is an unsigned 64-bit integer. Rust has many number types where PHP has just `int`.',
+            "`Option<Timestamp>` is PHP's `?Carbon`, except the compiler will not let you use the value until you have handled the `None` case.",
+            "`$casts` disappears: the field's type is the cast.",
+        ],
+        exercise:
+            'Change `completed_at: Option<Timestamp>` to `completed_at: Timestamp` and run `cargo check`. Follow the "mismatched types" (E0308) errors into `completed_todos.rs`, where `None` no longer fits. Revert.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-functions',
+        phrase: {
+            from: "Schema::create('todos', function (Blueprint $table) {",
+            to: 'tx.schema().create("todos", |table| {',
+        },
+        title: 'Functions, async & closures',
+        intro: "A migration is a small function, and it already shows most of Rust's function syntax: typed signatures, async, closures and an implicit return.",
+        laravel: code`
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('todos', function (Blueprint $table) {
+            $table->id();
+            $table->string('title');
+            $table->string('lesson_slug')->nullable()->unique();
+            $table->timestamp('completed_at')->nullable();
+            $table->timestamps();
+        });
+    }
+};`,
+        files: [{ file: MIGRATION, code: todosMigration, focus: 'pub async fn migrate' }],
+        concepts: [
+            'Every parameter and the return type are declared: `-> laravel::Result<()>`. There is no `mixed`.',
+            '`async fn` and `.await`: database calls do not block the server. Without `.await` the query never runs, and the compiler warns about an unused future.',
+            'The last expression without a `;` is the return value. Here that is the result of `.create(…).await`, so there is no `return` keyword.',
+            "`|table| { … }` is a closure, PHP's `function (Blueprint $table) { … }`. The type of `table` is inferred.",
+            '`&mut Transaction` means "borrowed, and allowed to change it". `\'_` is a lifetime: "this borrow lives somewhere, let the compiler work out where". You can ignore lifetimes for a long while.',
+        ],
+        exercise:
+            'Add a `;` after the final `.await` and run `cargo check`. You get E0308, "expected `Result<(), Error>`, found `()`": the semicolon turned the value into a statement. Remove it again.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-routing',
+        phrase: {
+            from: "Route::resource('todos', TodoController::class);",
+            to: 'resource!(todos::{index, store, update, destroy});',
+        },
+        title: 'Routing',
+        intro: 'Routes point at functions, not strings. Renaming a handler can no longer break a link at runtime, because the build fails first.',
+        laravel: code`
+use App\Http\Controllers\LessonController;
+use App\Http\Controllers\TodoController;
+use App\Http\Controllers\TodoCompletionController;
+
+Route::redirect('/', '/lessons');
+
+Route::resource('lessons', LessonController::class)->only(['index']);
+
+Route::resource('todos', TodoController::class)
+    ->only(['index', 'store', 'update', 'destroy']);
+
+Route::post('/todos/{todo}/completion', [TodoCompletionController::class, 'store']);
+Route::delete('/todos/{todo}/completion', [TodoCompletionController::class, 'destroy']);
+
+// Elsewhere: a string name, checked at runtime
+return to_route('todos.index');`,
+        files: [{ file: 'src/routes/web.rs', code: webRs, focus: 'pub fn routes' }],
+        concepts: [
+            '`route: &mut Router`: the function borrows the router mutably to register routes. It does not own it or return it.',
+            "Handlers are plain functions (`completed_todos::store`), not `[Class::class, 'method']` arrays.",
+            '`resource!(todos::{index, store, update, destroy})` is a macro: the `!` means code is generated at compile time. It works like `->only([…])`, but a missing function is a build error.',
+            'There are no route names. You link with `redirect!(todos::index)`, so a renamed handler fails the build instead of throwing `RouteNotFoundException` in production.',
+        ],
+        exercise:
+            'Rename `pub async fn index` to `list` in `todos.rs` and run `cargo check`. It points at the `resource!` call, every `redirect!(index)` and the tests that use `route!`. Rename it back.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-handlers',
+        phrase: {
+            from: "return Inertia::render('Todos/Index', ['todos' => $todos]);",
+            to: 'Ok(inertia::render("Todos/Index", props! { todos }))',
+        },
+        title: 'Handlers & props',
+        intro: 'A controller method becomes a free async function. Its signature is the documentation: what it receives and what it can return.',
+        laravel: code`
+class TodoController extends Controller
+{
+    public function index(): Response
+    {
+        $todos = Todo::query()->orderBy('id')->get();
+
+        return Inertia::render('Todos/Index', [
+            'todos' => $todos,
+        ]);
+    }
+}`,
+        files: [
+            {
+                file: 'src/http/handlers/todos.rs',
+                code: todosRs,
+                focus: 'pub async fn index',
+            },
+        ],
+        concepts: [
+            'Handlers are free `async fn`s, not methods. The module `todos.rs` groups them the way a controller class does.',
+            '`-> laravel::Result<Page>` declares the outcome up front: an Inertia page, or an error.',
+            "`order_by(Todo::id)` uses a typed column constant, not the string `'id'`.",
+            '`.get().await?` gives a `Vec<Todo>`, a growable typed array (≈ `Collection<Todo>`).',
+            "`props! { todos }` is `['todos' => $todos]`. It works because `#[model]` derived `Serialize`, so serde turns the structs into JSON.",
+            'A bare name in `props! { todos }` is borrowed, so you can still use `todos` afterwards. `todos => todos` would move it into the props instead.',
+        ],
+        exercise:
+            "Add a `remaining` prop: `let remaining = todos.iter().filter(|todo| todo.completed_at.is_none()).count();` and pass `props! { todos, remaining }`. Then add `remaining: number` to the page's `Props` and show it next to the filters.",
+    },
+    {
+        track: 'rust',
+        slug: 'rust-errors',
+        phrase: {
+            from: 'Todo::create($data); // may throw',
+            to: 'create!(Todo { ..input }).await?;',
+        },
+        title: 'Result, ? & enums',
+        intro: 'Rust has no exceptions. Failure is a value you return, and the `?` operator makes passing it upward as short as letting an exception bubble.',
+        laravel: code`
+public function store(StoreTodoRequest $request)
+{
+    try {
+        Todo::create($request->validated());
+    } catch (QueryException $e) {
+        report($e);
+        abort(500);
+    }
+
+    return to_route('todos.index');
+}
+
+// More often, you just let it bubble up:
+$todo = Todo::findOrFail($id); // throws ModelNotFoundException`,
+        files: [
+            {
+                file: 'src/http/handlers/todos.rs',
+                code: todosRs,
+                focus: 'pub async fn store',
+            },
+            {
+                file: 'src/http/middleware/handle_inertia_requests.rs',
+                code: inertiaMiddlewareRs,
+                focus: 'status =>',
+            },
+        ],
+        concepts: [
+            'A function that can fail returns `Result<T, E>`, which is either `Ok(value)` or `Err(error)`.',
+            '`?` means "if this is `Err`, return it from my function right now, otherwise unwrap the `Ok`". Laravel turns an `Err` from a handler into the error page, just like an uncaught exception.',
+            '`Result` and `Option` are enums whose variants carry data: `Ok(T)`/`Err(E)`, `Some(T)`/`None`. PHP enum cases cannot hold a value; Rust ones can.',
+            'Handle them with `match` (exhaustive: the compiler checks every case) or `if let Some(x) = …`.',
+            'In the middleware, `.ok().and_then(…)` turns a `Result` into an `Option` without a single `if`, a bit like `optional($x)?->foo`.',
+            '`.unwrap()` means "crash (panic) if this is an error". It is fine in tests and scripts; avoid it in handlers.',
+        ],
+        exercise:
+            'In `store`, replace `create!(Todo { ..input }).await?;` with a `match` that has `Ok(_) => {}` and `Err(error) => return Err(error)` arms. It behaves identically, because that is exactly what `?` does for you. Revert.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-validation',
+        phrase: {
+            from: "'title' => ['required', 'max:255'],",
+            to: '#[validate(required, max_length(255))]',
+        },
+        title: 'Validation & input structs',
+        intro: 'A FormRequest becomes a typed struct. Rules sit on the fields, and authorization is not optional: forgetting it fails the build.',
+        laravel: code`
+class StoreTodoRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:255'],
+            'lesson_slug' => ['nullable', 'string', 'max:64', 'unique:todos,lesson_slug'],
+        ];
+    }
+}
+
+public function store(StoreTodoRequest $request)
+{
+    Todo::create($request->validated());
+
+    return to_route('todos.index');
+}`,
+        files: [
+            {
+                file: 'src/http/handlers/todos.rs',
+                code: todosRs,
+                focus: 'pub struct NewTodo',
+            },
+        ],
+        concepts: [
+            "`NewTodo` is a FormRequest with types: the struct is the shape, and `#[validate(…)]` holds each field's rules.",
+            '`#[validate(anyone)]` is `authorize(): true`, and it is mandatory.',
+            '`fills = Todo` replaces `$fillable`: only these fields can be written from this request.',
+            '`Valid(input): Valid<NewTodo>` destructures in the parameter list, unwrapping the validated struct straight into `input`. The handler only runs if validation passed.',
+            '`String` is owned text and `&str` is a borrowed view of text. Input structs own their data, so they use `String`; a literal like `"Learn: Ownership"` is a `&str`.',
+            "`create!(Todo { ..input })` looks like Rust's struct-update syntax but is macro syntax that copies matching fields. Real `..other` only works between values of the same type.",
+        ],
+        exercise:
+            'Delete the `#[validate(anyone)]` line above `NewTodo` and run `cargo check`. The error says the input has no authorization: Rust has turned a forgotten `authorize()` into a build failure. Put it back.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-borrowing',
+        phrase: {
+            from: '$todo->update($request->validated());',
+            to: 'update!(todo { ..input }).await?;',
+        },
+        title: 'Updating & borrowing',
+        intro: 'In PHP any code holding an object can change it at any time. Rust tracks who may read and who may write, and checks it at compile time.',
+        laravel: code`
+public function update(UpdateTodoRequest $request, Todo $todo)
+{
+    // $todo is a shared handle: anyone holding it can change it.
+    $todo->update($request->validated());
+
+    return to_route('todos.index');
+}`,
+        files: [
+            {
+                file: 'src/http/handlers/todos.rs',
+                code: todosRs,
+                focus: 'pub async fn update',
+            },
+        ],
+        concepts: [
+            'Variables are immutable by default. `mut todo: Todo` declares "this handler will change `todo`"; without `mut`, `update!` does not compile.',
+            'You either own a value, borrow it read-only (`&T`, as many as you like), or borrow it mutably (`&mut T`, exactly one at a time).',
+            '"Many readers or one writer" is enforced by the compiler. That is why "who changed this object?" bugs mostly disappear.',
+            '`update!` borrows `todo` mutably, writes only the changed columns, and updates the struct in memory.',
+            '`EditTodo` has only `title`. An `Option` field missing from a request would write `NULL`, so leaving `lesson_slug` out keeps a rename from wiping the lesson link.',
+        ],
+        exercise:
+            'Remove `mut` from `mut todo: Todo` in `update` and run `cargo check`. You get E0596, "cannot borrow `todo` as mutable, as it is not declared as mutable". Add it back.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-ownership',
+        phrase: { from: '$todo->delete();', to: 'todo.delete().await?;' },
+        title: 'Deleting & ownership',
+        intro: 'Every value has exactly one owner. Some methods take ownership, and once a value has moved, the compiler will not let you touch it.',
+        laravel: code`
+public function destroy(Todo $todo)
+{
+    $todo->delete();
+
+    // Still allowed: a "zombie" model whose row is gone.
+    logger($todo->title);
+
+    return to_route('todos.index');
+}`,
+        files: [
+            {
+                file: 'src/http/handlers/todos.rs',
+                code: todosRs,
+                focus: 'pub async fn destroy',
+            },
+        ],
+        concepts: [
+            "When a value's owner goes out of scope, the value is dropped (freed). There is no garbage collector.",
+            '`delete(self)` takes the model by value, moving `todo` into the method. After that line `todo` is gone, so the zombie-model bug cannot happen.',
+            'Method receivers state the contract: `self` consumes, `&self` reads, `&mut self` modifies.',
+            'Need a second copy? Call `.clone()` explicitly. Heap data like `String` is never copied silently.',
+        ],
+        exercise:
+            'After `todo.delete().await?;` add `tracing::info!("deleted {}", todo.title);` and run `cargo check`. You get E0382, "borrow of moved value: `todo`". Fix it by taking `let title = todo.title.clone();` before the delete, then remove the line.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-option',
+        phrase: {
+            from: "$todo->update(['completed_at' => null]);",
+            to: 'update!(todo { completed_at: None }).await?;',
+        },
+        title: 'Sub-resources & None',
+        intro: '"Complete a todo" is not a CRUD verb, so it becomes its own small resource. It is also the clearest place to practise Option.',
+        laravel: code`
+class TodoCompletionController extends Controller
+{
+    public function store(Todo $todo)
+    {
+        $todo->update(['completed_at' => now()]);
+
+        return back();
+    }
+
+    public function destroy(Todo $todo)
+    {
+        $todo->update(['completed_at' => null]);
+
+        return back();
+    }
+}`,
+        files: [
+            {
+                file: 'src/http/handlers/completed_todos.rs',
+                code: completedTodosRs,
+                focus: 'pub async fn store',
+            },
+        ],
+        concepts: [
+            'Instead of a custom `toggle` action, completion is a resource with `store` (complete) and `destroy` (reopen), like a dedicated controller in Laravel.',
+            'Both the lessons page and the example app complete todos, so these return `Redirect::back()`, the `back()` helper, and the user stays on whichever page they clicked from.',
+            'Use `laravel::now()`, not the system clock, so tests can time-travel. It is the `now()` / `Carbon::setTestNow()` pair.',
+            '`completed_at: laravel::now()` fills an `Option` column; the macro wraps it in `Some(…)` for you.',
+            '`completed_at: None` is `null`. Where the type cannot be inferred, such as in a factory, you write `None::<Timestamp>`. That `::<T>` is called the turbofish.',
+            'Inspect an `Option` with `.is_some()`/`.is_none()`, or unpack it with `if let Some(at) = todo.completed_at { … }`.',
+        ],
+        exercise:
+            'Make `store` do nothing for an already-completed todo: start it with `if todo.completed_at.is_some() { return Ok(Redirect::back()); }`. Then write the test in lesson 13.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-traits',
+        phrase: {
+            from: 'class HandleInertiaRequests extends Middleware',
+            to: 'impl inertia::Middleware for HandleInertiaRequests',
+        },
+        title: 'Traits & impl',
+        intro: 'Rust has no classes and no inheritance. Traits play the role of both interfaces and abstract classes.',
+        laravel: code`
+class HandleInertiaRequests extends Middleware
+{
+    public function share(Request $request): array
+    {
+        return [
+            ...parent::share($request),
+            'name' => config('app.name'),
+        ];
+    }
+}
+
+interface HasDefinition
+{
+    public function definition(): array;
+}`,
+        files: [
+            {
+                file: 'src/http/middleware/handle_inertia_requests.rs',
+                code: inertiaMiddlewareRs,
+                focus: 'impl inertia::Middleware',
+            },
+            {
+                file: 'src/models/todo.rs',
+                code: todoModelRs,
+                focus: 'impl TodoFactory',
+            },
+        ],
+        concepts: [
+            'A trait is an interface that can also carry default method bodies, so one tool covers interfaces and abstract classes.',
+            '`impl inertia::Middleware for HandleInertiaRequests` is `implements Middleware`, written apart from the struct. You can even implement your own traits for types you did not write.',
+            '`share` is required; `error_page` overrides a default method. There is no `parent::` because there is no parent.',
+            '`impl TodoFactory { … }` without `for` adds ordinary methods to that one type.',
+            '`-> impl IntoCreate<Todo>` means "returns some type that implements this trait", like returning an interface type.',
+            '`#[derive(…)]` and `#[model]` generate trait implementations (`Clone`, `Debug`, `Serialize`) for you.',
+        ],
+        exercise:
+            'In `share`, add `tagline => "Learn by building"` to the `props!`. Then do lesson R9 to read it in React.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-factories',
+        phrase: {
+            from: 'Todo::factory()->completed()->count(2)->create();',
+            to: 'Todo::factory().completed().count(2).create().await?;',
+        },
+        title: 'Factories & seeders',
+        intro: 'Factories look almost the same, but the builder pattern and closures show how Rust moves values through a chain.',
+        laravel: code`
+class TodoFactory extends Factory
+{
+    public function definition(): array
+    {
+        return ['title' => fake()->sentence()];
+    }
+
+    public function completed(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'completed_at' => now(),
+        ]);
+    }
+}
+
+// DatabaseSeeder::run()
+Todo::factory()->completed()->count(2)->create();`,
+        files: [
+            {
+                file: 'src/models/todo.rs',
+                code: todoModelRs,
+                focus: '#[factory(Todo)]',
+            },
+            {
+                file: 'database/seeders/mod.rs',
+                code: seeders,
+                focus: 'pub async fn database',
+            },
+        ],
+        concepts: [
+            '`completed(self) -> Self` consumes the factory and returns a new one. That is the builder pattern, so `Todo::factory().completed().count(2)` chains like `->state()->count()`.',
+            'In `|todo, _| todo.completed_at(laravel::now())`, `_` ignores the `Faker` argument you do not need.',
+            'A closure that captures an outside variable, such as a slug, needs `move` so it owns its copy: `move |todo, _| todo.lesson_slug(&slug)`.',
+            "Call custom states before `.count(n)`: `count` changes the builder's type, so `.count(2).completed()` does not compile. The types encode the order of operations.",
+            '`#[seeder(default)]` is `DatabaseSeeder::run()`. Run it with `laravel migrate:fresh --seed`.',
+        ],
+        exercise:
+            'Add `pub fn for_lesson(self, slug: impl Into<String>) -> Self { let slug = slug.into(); self.state(move |todo, _| todo.lesson_slug(&slug)) }` to `TodoFactory`, and use it in a test.',
+    },
+    {
+        track: 'rust',
+        slug: 'rust-testing',
+        phrase: {
+            from: '$this->from($page)->post($url)->assertRedirect($page);',
+            to: 'app.post(&url).from(&page).await.assert_redirect_back();',
+        },
+        title: 'Testing',
+        intro: 'Feature tests read almost like Pest, but URLs come from handlers and every test returns a Result.',
+        laravel: code`
+it('completes a todo', function () {
+    $todo = Todo::factory()->create();
+
+    $this->from(route('todos.index'))
+        ->post("/todos/{$todo->id}/completion")
+        ->assertRedirect(route('todos.index'));
+
+    $this->assertDatabaseMissing('todos', [
+        'id' => $todo->id,
+        'completed_at' => null,
+    ]);
+});`,
+        files: [
+            {
+                file: 'tests/todos.rs',
+                code: todosTestRs,
+                focus: 'async fn a_todo_can_be_completed',
+            },
+            {
+                file: 'tests/lessons.rs',
+                code: lessonsTestRs,
+                focus: '.assert_inertia()',
+            },
+        ],
+        concepts: [
+            "`#[laravel::test]` is Pest's `it()`. Each test gets a fresh `Application` and runs inside a rolled-back transaction, like `RefreshDatabase`.",
+            '`tests/` compiles as a separate crate that imports the app as `app::…`, so tests can only use what you made `pub`.',
+            'Tests return `laravel::Result<()>` so `?` works inside them, and they end with `Ok(())`.',
+            '`route!(completed_todos::store, &todo)?` builds the URL from the handler: no hard-coded `/todos/1`, and the ID comes from the factory.',
+            "`.from(&route!(todos::index)?)` sets the `Referer` header, like Laravel's `$this->from()`. `assert_redirect_back()` then checks that the handler's `Redirect::back()` returned there. `.from` takes a `&str`, so you borrow the `String` that `route!` returns with `&`.",
+            '`assert_inertia()` is `assertInertia(fn (Assert $page) => …)`: `.component("Lessons/Index")` checks the page and `.has_count("todos", 1)` checks its props. It fails if the page file is missing from `resources/js/pages`.',
+            '`json!({ … })` writes JSON inline for the database assertions.',
+            '`cargo test a_todo_can_be_completed` runs matching tests, like `--filter`.',
+        ],
+        exercise:
+            'TDD the lesson-10 guard: write `completing_twice_keeps_the_first_timestamp` with `Todo::factory().completed()`, post to the completion route, reload the todo and assert `completed_at` did not change. Watch it fail, then add the guard.',
+    },
+    {
+        track: 'ts-basics',
+        slug: 'ts-variables',
+        phrase: { from: '"{$name} has {$count} todos"', to: '`${name} has ${count} todos`' },
+        title: 'Variables & types',
+        intro: 'TypeScript is JavaScript with types added. The types are checked by `tsc` and then removed, so what runs in the browser is plain JavaScript.',
+        php: code`
+$title = 'Learn TypeScript';
+$count = 0;
+$count++;
+
+$todos = 3; // int
+$progress = 0.5; // float
+7 / 2; // 3.5
+intdiv(7, 2); // 3
+
+'1' == 1; // true
+'1' === 1; // false
+
+$message = "{$name} has {$count} todos";
+
+$completedAt = null;
+$completedAt ?? 'not done';`,
+        files: [{ file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('variables'" }],
+        concepts: [
+            'Every TypeScript basics lesson is a `describe` block in `tests/ts_basics.test.ts`. `npm run test:basics` runs them with Node, and `npm run types:check` checks their types.',
+            '`const` is a binding you cannot reassign, and `let` is one you can. Prefer `const`, and never use the old `var`. A `const` array or object can still change inside; only the name is fixed.',
+            'There is one number type, `number`, so `7 / 2` is `3.5`. `Math.floor` replaces `intdiv`.',
+            'Types are inferred: `const progress = 0.5` is a `number`. Annotate with `const done: boolean = …` when it helps.',
+            "Always use `===`. `==` converts types like PHP's `==` does. `unknown` is a safe `mixed`: you must check it before you can use it.",
+            'Template literals use back-quotes instead of quotes, and `${name}` instead of `{$name}`.',
+            'There are two kinds of nothing: `null`, set on purpose, and `undefined`, meaning never set. `??` treats both as missing, like PHP.',
+        ],
+        exercise:
+            'In `types are inferred or annotated`, change `const todos: number = 3` to `= "3"` and run `npm run types:check`. Read error TS2322, then undo it. Then add `title = "x";` to the first test and read TS2588.',
+    },
+    {
+        track: 'ts-basics',
+        slug: 'ts-functions',
+        phrase: { from: 'fn ($title) => $prefix.$title', to: '(title: string) => prefix + title' },
+        title: 'Functions & arrow functions',
+        intro: 'Functions look almost the same as in PHP, with the types after the names. Closures are shorter and capture outside variables automatically.',
+        php: code`
+function label(string $title, bool $done = false): string
+{
+    return $done ? "[x] {$title}" : "[ ] {$title}";
+}
+
+function greet(?string $name = null): string
+{
+    return 'Hello, '.($name ?? 'stranger');
+}
+
+$prefix = 'Learn: ';
+$withPrefix = fn (string $title) => $prefix.$title;
+$withPrefixToo = function (string $title) use ($prefix) {
+    return $prefix.$title;
+};
+
+$apply = fn (int $value, callable $fn) => $fn($value);
+$apply(4, fn ($n) => $n * 2);`,
+        files: [{ file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('functions'" }],
+        concepts: [
+            'Types come after the name: `title: string`, and the return type after the parentheses, `): string`. Default values work as in PHP.',
+            '`name?: string` is optional: callers may leave it out, and inside the function it is `string | undefined`.',
+            'Arrow functions, `(title) => …`, are short closures. Every closure captures outside variables automatically, so there is no `use ($prefix)`.',
+            'Functions are values. A parameter typed `(n: number) => number` is a typed `callable`, so TypeScript checks what you pass in.',
+            'React event handlers are these functions: `onClick={() => …}` passes an arrow function as a value.',
+            '`+` joins strings, where PHP uses `.`.',
+        ],
+        exercise:
+            'Call `label(42)` in a test and run `npm run types:check`: TS2345 says a `number` is not a `string`. Then give `greet` a second parameter, `greeting = "Hello"`, and test both calls.',
+    },
+    {
+        track: 'ts-basics',
+        slug: 'ts-arrays-objects',
+        phrase: { from: 'array_filter($points, fn ($p) => $p > 2)', to: 'points.filter((p) => p > 2)' },
+        title: 'Arrays & objects',
+        intro: "PHP's array does two jobs. TypeScript uses arrays for lists and objects for keyed data, and the array helpers are methods you chain like a Laravel collection.",
+        php: code`
+$points = [3, 8, 1, 5];
+
+array_map(fn ($p) => $p * 2, array_filter($points, fn ($p) => $p > 2));
+array_sum($points);
+collect($points)->first(fn ($p) => $p > 4);
+
+$todo = ['id' => 1, 'title' => 'Learn objects', 'completed_at' => null];
+$todo['title'];
+
+['title' => $title] = $todo;
+$first = $points[0];
+$rest = array_slice($points, 1);
+
+$renamed = [...$todo, 'title' => 'New'];
+[...$points, 9];
+
+$user?->profile?->city ?? 'unknown';`,
+        files: [{ file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('arrays and objects'" }],
+        concepts: [
+            'Arrays are lists only. `filter`, `map`, `reduce`, `find` and `some` are methods that chain left to right, instead of nesting `array_map(array_filter(…))`.',
+            '`filter` and `map` return new arrays and leave the original alone. `push` and `sort` change it in place, which matters for React state.',
+            'Keyed data is an object literal, `{ id: 1, title: "…" }`. Read a field with a dot, `todo.title`, not `$todo["title"]`.',
+            'Destructuring: `const { title } = todo` and `const [first, ...rest] = points`. React props arrive this way, as in `function TodoItem({ todo }: Props)`.',
+            '`{ ...todo, title: "New" }` copies an object and overrides one field. It is how React updates state without changing the old value.',
+            '`?.` and `??` behave as in PHP 8.',
+            '`===` on two arrays or objects compares identity, not contents, so `[1] === [1]` is `false`. The tests use `assert.deepEqual` to compare contents.',
+        ],
+        exercise:
+            "Add a test that gets the titles of the done todos from `[{ title: 'a', done: true }, { title: 'b', done: false }]` with `filter` and `map`. Then count them with `reduce` instead.",
+    },
+    {
+        track: 'ts-basics',
+        slug: 'ts-types',
+        phrase: {
+            from: "enum Status: string { case New = 'new'; … }",
+            to: "type Status = 'new' | 'started' | 'learned';",
+        },
+        title: 'Interfaces & union types',
+        intro: "TypeScript's type system describes the shape of data rather than classes. Unions of literal values do the job of PHP enums, and generics are real syntax instead of docblocks.",
+        php: code`
+final class Task
+{
+    public function __construct(
+        public int $id,
+        public string $title,
+        public ?string $lessonSlug = null,
+    ) {}
+}
+
+enum Status: string
+{
+    case New = 'new';
+    case Started = 'started';
+    case Learned = 'learned';
+}
+
+/** @return array{ok: true, value: int}|array{ok: false, error: string} */
+function result(): array { … }
+
+/**
+ * @template T
+ * @param T[] $items
+ * @return T|null
+ */
+function firstOf(array $items): mixed
+{
+    return $items[0] ?? null;
+}`,
+        files: [
+            { file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('types'" },
+            { file: 'resources/js/types/index.ts', code: typesTs, focus: 'export interface Todo' },
+        ],
+        concepts: [
+            '`interface Task { … }` describes the shape of an object. It has no code or constructor, and it disappears when the code runs.',
+            '`lessonSlug?: string` marks an optional field. A `type` alias can describe objects too, and can also name unions.',
+            "A union of string literals, `'new' | 'started' | 'learned'`, works like a backed enum: any other string is a compile error, and the values stay plain strings in JSON.",
+            'Narrowing: inside `if (result.ok)`, TypeScript knows which member of the union you have, so `result.value` is allowed there and `result.error` after it. It is the `match` on an enum from Rust.',
+            'Generics such as `firstOf<T>(items: T[]): T | undefined` are real syntax for what PHPStan writes in `@template` docblocks.',
+            '`Record<string, number>` is an object used as a dictionary, the TypeScript type for `array<string, int>`.',
+            "The app's `types/index.ts` uses all of this: `interface Todo`, and `type Lesson`, a union narrowed on `track`.",
+        ],
+        exercise:
+            "Add `'archived'` to `Status` and run `npm run types:check`. Nothing fails, because `next` returns `'learned'` for anything else. Rewrite `next` as a `switch` with a `never` default, and the new status becomes an error.",
+    },
+    {
+        track: 'ts-basics',
+        slug: 'ts-modules-async',
+        phrase: { from: 'use App\\Models\\Todo;', to: "import type { Todo } from '@/types';" },
+        title: 'Modules & async',
+        intro: 'Every file is a module that imports what it uses, by path. Work that finishes later, such as a network request, is a Promise that you `await`.',
+        php: code`
+namespace App\Support;
+
+use App\Models\Todo;
+use Illuminate\Support\Facades\Http;
+
+function fetchTitle(int $id): string
+{
+    if ($id < 1) {
+        throw new RuntimeException('Todo not found');
+    }
+
+    return Http::get("/todos/{$id}")->json('title');
+}
+
+try {
+    fetchTitle(0);
+} catch (RuntimeException $e) {
+    $message = $e->getMessage();
+}
+
+Http::pool(fn ($pool) => [
+    $pool->get('/todos/1'),
+    $pool->get('/todos/2'),
+]);`,
+        files: [
+            { file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('async'" },
+            {
+                file: 'resources/js/components/todos/TodoPanel.tsx',
+                code: todoPanelTsx,
+                focus: "import { useState } from 'react';",
+            },
+        ],
+        concepts: [
+            "Each file is a module. `export` makes something public, and `import { useState } from 'react'` pulls it in, like `use` but by path instead of namespace. Nothing is global.",
+            "`export default` marks a file's main export, which you import without braces. Every Inertia page is an `export default function`.",
+            '`import type { Todo }` imports only a type, and it is erased when the code runs.',
+            '`@/` is an alias for `resources/js/`, set in `tsconfig.json`.',
+            'An `async` function returns a `Promise`, a value that arrives later, and `await` waits for it, like `.await` in Rust. Plain PHP blocks instead.',
+            '`Promise.all` waits for several promises at once, like `Http::pool`.',
+            'A rejected promise throws at the `await`, so `try`/`catch` works as in PHP. The caught value is `unknown`, so check `error instanceof Error` before reading `.message`.',
+        ],
+        exercise:
+            "Add `fetchTitle(0)` to the `Promise.all` test and run `npm run test:basics`: one failure rejects the whole batch. Then switch to `Promise.allSettled` and assert on each result's `status`.",
+    },
+    {
+        track: 'react',
+        slug: 'react-components',
+        phrase: {
+            from: '<x-todo-item :todo="$todo" />',
+            to: '<TodoItem todo={todo} />',
+        },
+        title: 'Pages, components & JSX',
+        intro: 'Blade components become functions that return markup. An Inertia page is just the top-level component for a route.',
+        flavor: 'Blade',
+        blade: code`
+{{-- resources/views/todos/index.blade.php --}}
+<x-app-layout title="Todos">
+    <ul>
+        @foreach ($todos as $todo)
+            <x-todo-item :todo="$todo" />
+        @endforeach
+    </ul>
+</x-app-layout>
+
+{{-- resources/views/components/todo-item.blade.php --}}
+<li @class(['line-through' => $todo->completed_at])>
+    {{ $todo->title }}
+</li>`,
+        files: [
+            {
+                file: 'resources/js/pages/Todos/Index.tsx',
+                code: indexTsx,
+                focus: 'export default function Index',
+            },
+            {
+                file: 'resources/js/components/todos/TodoItem.tsx',
+                code: todoItemTsx,
+                focus: 'return (',
+            },
+        ],
+        concepts: [
+            'A component is a function that returns JSX. `TodoItem` is your `<x-todo-item>`, and its file is the component.',
+            'JSX is HTML inside JavaScript. `{todo.title}` is `{{ $todo->title }}`, auto-escaped just like Blade.',
+            'It is `className`, not `class`, because JSX is JavaScript. Conditional classes are a template string, which plays the role of `@class([…])`.',
+            '`<>…</>` is a fragment: a wrapper that renders nothing, used to return several elements.',
+            '`inertia::render("Todos/Index", …)` in Rust loads `resources/js/pages/Todos/Index.tsx`. It is `view(\'todos.index\')` for Inertia.',
+        ],
+        exercise:
+            'In `TodoItem.tsx`, show the creation date under the title with `{new Date(todo.created_at).toLocaleDateString()}`. Vite hot-reloads it instantly.',
+    },
+    {
+        track: 'react',
+        slug: 'react-props',
+        phrase: {
+            from: "@props(['todo'])",
+            to: 'function TodoItem({ todo }: Props)',
+        },
+        title: 'Props, children & types',
+        intro: "Props are a component's typed arguments. They mirror the Rust structs, because JSON is the only thing that crosses the wire.",
+        flavor: 'Blade',
+        blade: code`
+{{-- components/todo-item.blade.php --}}
+@props(['todo'])
+
+<li>{{ $todo->title }}</li>
+
+{{-- components/app-layout.blade.php --}}
+@props(['title'])
+
+<html>
+    <head><title>{{ $title }}</title></head>
+    <body>{{ $slot }}</body>
+</html>`,
+        files: [
+            {
+                file: 'resources/js/components/todos/TodoItem.tsx',
+                code: todoItemTsx,
+                focus: 'interface Props',
+            },
+            {
+                file: 'resources/js/layouts/AppLayout.tsx',
+                code: appLayoutTsx,
+                focus: 'export default function AppLayout',
+            },
+            {
+                file: 'resources/js/types/index.ts',
+                code: typesTs,
+                focus: 'export interface Todo',
+            },
+        ],
+        concepts: [
+            "`function TodoItem({ todo }: Props)` destructures the props, like `@props(['todo'])` but typed.",
+            'Props are read-only. A child never changes them; it asks the parent, or the server, to change them.',
+            '`interface Todo` mirrors the Rust `struct Todo`. A Rust `Option<String>` arrives as JSON `null`, so the TS type is `string | null`. `lesson_slug?: string` would mean "the key may be missing", which is a different thing.',
+            '`children` is `{{ $slot }}`: whatever you nest between `<AppLayout>` tags.',
+            "`<Head title=…>` sets the document title, like `@section('title')`.",
+        ],
+        exercise:
+            'Delete `title: string;` from `interface Todo` and run `npm run types:check`. Every `todo.title` lights up, like a missing struct field in Rust. Restore it. Then notice that changing `string | null` to `string` would produce no error: TypeScript trusts what you declare, so keeping it in sync with Rust is your job.',
+    },
+    {
+        track: 'react',
+        slug: 'react-lists',
+        phrase: {
+            from: '@foreach ($todos as $todo)',
+            to: '{todos.map((todo) => <TodoItem key={todo.id} todo={todo} />)}',
+        },
+        title: 'Lists, conditionals & keys',
+        intro: 'There are no directives in JSX. Loops and conditions are ordinary JavaScript expressions.',
+        flavor: 'Blade',
+        blade: code`
+@forelse ($visible as $todo)
+    <x-todo-item :todo="$todo" wire:key="todo-{{ $todo->id }}" />
+@empty
+    <p>Nothing here yet.</p>
+@endforelse
+
+@if ($todo->lesson_slug)
+    <a href="/lessons#lesson={{ $todo->lesson_slug }}">Open lesson →</a>
+@endif`,
+        files: [
+            {
+                file: 'resources/js/components/todos/TodoPanel.tsx',
+                code: todoPanelTsx,
+                focus: 'visible.length > 0',
+            },
+            {
+                file: 'resources/js/components/todos/TodoItem.tsx',
+                code: todoItemTsx,
+                focus: '{todo.lesson_slug && (',
+            },
+        ],
+        concepts: [
+            '`@foreach` becomes `array.map()`, turning each todo into an element.',
+            "`key={todo.id}` tells React which row is which between renders, like `wire:key`. Without a stable key, React can attach one row's state to another.",
+            '`@forelse/@empty` becomes a ternary: `condition ? <ul>…</ul> : <p>…</p>`.',
+            '`@if` without an `else` becomes `{condition && <a>…</a>}`. Watch out: `{0 && …}` renders a literal `0`.',
+        ],
+        exercise:
+            'In `TodoPanel.tsx`, change `key={todo.id}` to `key={index}` using `visible.map((todo, index) => …)`. Double-click a todo to edit it, then delete the todo above it: the edit box jumps to the wrong row. Revert.',
+    },
+    {
+        track: 'react',
+        slug: 'react-state',
+        phrase: {
+            from: 'x-data="{ editing: false }"',
+            to: 'const [editing, setEditing] = useState(false);',
+        },
+        title: 'Events & state',
+        intro: "Alpine's `x-data` is the closest thing to React state: local, in the browser, and the markup follows it.",
+        flavor: 'Alpine',
+        blade: code`
+<li x-data="{ editing: false }">
+    <span x-show="!editing" @dblclick="editing = true">
+        {{ $todo->title }}
+    </span>
+
+    <input x-show="editing" @keydown.escape="editing = false">
+</li>`,
+        files: [
+            {
+                file: 'resources/js/components/todos/TodoItem.tsx',
+                code: todoItemTsx,
+                focus: 'const [editing, setEditing]',
+            },
+        ],
+        concepts: [
+            '`useState(false)` is `x-data="{ editing: false }"`: local UI state that lives in the browser.',
+            'It returns `[value, setter]`. `setEditing(true)` does not mutate anything; it schedules a re-render with the new value.',
+            'React re-runs the whole `TodoItem` function on every render. Values like `done` are simply recomputed, and the JSX is chosen fresh each time, so there is no `x-show`.',
+            '`onDoubleClick={edit}` is `@dblclick`. Pass the function; do not call it, because `onClick={edit()}` would run during render.',
+            'Rules of hooks: call `useState` and `useEffect` at the top level of a component, never inside an `if` or a loop. React matches hooks by call order.',
+            'Never mutate state with `todos.push(x)`. Create a new value with `[...todos, x]` so React notices the change.',
+        ],
+        exercise:
+            'Add `const [hovered, setHovered] = useState(false)`, set it with `onMouseEnter`/`onMouseLeave` on the `<li>`, and use it to show the delete button instead of the `group-hover` class.',
+    },
+    {
+        track: 'react',
+        slug: 'react-forms',
+        phrase: {
+            from: "@error('title') {{ $message }} @enderror",
+            to: '{errors.title && <p>{errors.title}</p>}',
+        },
+        title: 'Forms & validation errors',
+        intro: 'Inertia forms post to the Rust handlers, and the `#[validate]` errors come back as props, the way `@error` works with Blade.',
+        flavor: 'Blade',
+        blade: code`
+<form method="POST" action="/todos">
+    @csrf
+    <input name="title" value="{{ old('title') }}">
+    @error('title')
+        <p>{{ $message }}</p>
+    @enderror
+    <button>Add</button>
+</form>
+
+{{-- Livewire: two-way binding --}}
+<input wire:model="title">`,
+        files: [
+            {
+                file: 'resources/js/components/todos/NewTodoForm.tsx',
+                code: newTodoFormTsx,
+                focus: '<Form',
+            },
+            {
+                file: 'resources/js/components/todos/TodoItem.tsx',
+                code: todoItemTsx,
+                focus: 'const form = useForm',
+            },
+        ],
+        concepts: [
+            '`<Form action="/todos" method="post">` is Inertia\'s `<form>`: it submits over XHR, handles CSRF for you and keeps the page alive.',
+            "Its child is a render prop, a function `({ errors, processing }) => …` that the form calls with its current state. `errors.title` is `@error('title')`, filled by the Rust `#[validate]` rules.",
+            'Uncontrolled input: `<Form>` reads `name="title"` from the DOM on submit, like a classic HTML form.',
+            'Controlled input, used by the inline edit: `useForm` holds `data.title`, `value=` displays it and `onChange` writes every keystroke back. This is what `wire:model` does, minus the server round-trip.',
+            '`resetOnSuccess` clears the field after a successful submit; `processing` disables the button while the request runs.',
+        ],
+        exercise:
+            'Submit an empty todo and read the error: it is the Rust validation message. Then paste 300 characters and watch `max_length(255)` reject it.',
+    },
+    {
+        track: 'react',
+        slug: 'react-server',
+        phrase: {
+            from: 'wire:click="toggle({{ $todo->id }})"',
+            to: 'router.post(`/todos/${todo.id}/completion`)',
+        },
+        title: 'Talking to the server',
+        intro: 'Livewire calls methods on a server component. Inertia makes ordinary HTTP visits to your Rust handlers and receives fresh props back.',
+        flavor: 'Livewire',
+        blade: code`
+{{-- Livewire --}}
+<input type="checkbox"
+       wire:click="toggle({{ $todo->id }})"
+       @checked($todo->completed_at)>
+
+<button wire:click="delete({{ $todo->id }})">×</button>
+
+{{-- Plain Blade --}}
+<form method="POST" action="/todos/{{ $todo->id }}">
+    @csrf
+    @method('DELETE')
+    <button>×</button>
+</form>`,
+        files: [
+            {
+                file: 'resources/js/components/todos/TodoItem.tsx',
+                code: todoItemTsx,
+                focus: 'function toggle',
+            },
+        ],
+        concepts: [
+            '`router.post/patch/delete(url)` is an Inertia visit: XHR to a Rust handler, which redirects, and Inertia swaps in the new props. It is the `wire:click` round-trip without a server-side component class.',
+            'Server props are the source of truth. `checked={done}` comes from `todo.completed_at`, so there is no local copy to drift out of sync.',
+            '`preserveScroll: true` keeps your place when the page re-renders after the redirect.',
+            'Real `DELETE` and `PATCH` requests: no `@method` spoofing.',
+            "The URLs here are hand-written strings. Compare Rust's `redirect!(todos::index)`, which cannot go stale.",
+        ],
+        exercise:
+            'Open DevTools → Network and tick a todo. Follow the POST to `/todos/{id}/completion`, the 302 to `/todos`, and the JSON page response carrying the fresh `todos` prop.',
+    },
+    {
+        track: 'react',
+        slug: 'react-derived',
+        phrase: {
+            from: '#[Computed] public function visible()',
+            to: 'const visible = { all: todos, active, done }[filter];',
+        },
+        title: 'Derived state & lifting state up',
+        intro: 'Keep the smallest possible state and compute everything else during render. That is a computed property, minus the ceremony.',
+        flavor: 'Livewire',
+        blade: code`
+class TodoList extends Component
+{
+    public string $filter = 'all';
+
+    #[Computed]
+    public function visible()
+    {
+        return match ($this->filter) {
+            'active' => $this->todos->whereNull('completed_at'),
+            'done' => $this->todos->whereNotNull('completed_at'),
+            default => $this->todos,
+        };
+    }
+}`,
+        files: [
+            {
+                file: 'resources/js/components/todos/TodoPanel.tsx',
+                code: todoPanelTsx,
+                focus: 'const [filter, setFilter]',
+            },
+            {
+                file: 'resources/js/components/todos/TodoFilters.tsx',
+                code: todoFiltersTsx,
+                focus: 'export default function TodoFilters',
+            },
+        ],
+        concepts: [
+            'Only `filter` is state. `active`, `done` and `visible` are computed from props and state on every render: a `#[Computed]` property without the attribute.',
+            'Do not copy props into state with `useState(todos)`. The copy goes stale as soon as the server sends new props.',
+            'Lifting state up: `TodoFilters` does not own the filter; `TodoPanel` does, and passes `value` and an `onChange` callback down, and children talk to parents through callbacks.',
+            '`useMemo` caches an expensive calculation between renders. Filtering a few dozen todos is cheap, so plain variables are clearer.',
+            "`type Filter = 'all' | 'active' | 'done'` is a string-literal union, TypeScript's lightweight enum, so `setFilter('finished')` is a type error.",
+        ],
+        exercise:
+            'Add a `lessons` filter: extend `Filter`, add it to `FILTERS`, then run `npm run types:check` and let the errors in `TodoPanel.tsx` guide you to every place that needs it.',
+    },
+    {
+        track: 'react',
+        slug: 'react-effects',
+        phrase: {
+            from: 'x-init="\u2026" @hashchange.window="\u2026"',
+            to: 'useEffect(() => { \u2026 }, []);',
+        },
+        title: 'Effects, refs & custom hooks',
+        intro: '`useEffect` is the most misused hook. Its one job is to sync React with something outside React, such as the URL hash or the DOM.',
+        flavor: 'Alpine',
+        blade: code`
+<div x-data="{ lesson: 'rust-tooling' }"
+     x-init="lesson = location.hash.slice(8) || lesson"
+     @hashchange.window="lesson = location.hash.slice(8)">
+    <pre x-ref="code">…</pre>
+</div>
+
+{{-- Livewire --}}
+#[Url]
+public string $lesson = 'rust-tooling';`,
+        files: [
+            {
+                file: 'resources/js/hooks/useSelectedLesson.ts',
+                code: useSelectedLessonTs,
+                focus: 'useEffect(() => {',
+            },
+            {
+                file: 'resources/js/components/lessons/CodeCompare.tsx',
+                code: codeCompareTsx,
+                focus: 'const container = useRef',
+            },
+            {
+                file: 'resources/js/pages/Lessons/Index.tsx',
+                code: lessonsIndexTsx,
+                focus: 'useSelectedLesson(',
+            },
+        ],
+        concepts: [
+            '`useEffect` runs after render. The empty dependency array `[]` means "once, on mount" (≈ `x-init`), and the function it returns is the cleanup, which removes the listener.',
+            'Use it only for external systems, like the URL hash and `localStorage` here. If a value can be computed from props or state, compute it during render (lesson R7).',
+            'An effect that only copies one state into another causes an extra render with a stale value.',
+            "`useRef` holds a DOM element or value across renders without causing one. `CodeCompare` uses it to scroll the code to the focus line, like Alpine's `x-ref`.",
+            'A custom hook such as `useSelectedLesson` is just a function that calls hooks. It makes the logic reusable, a bit like a Livewire trait.',
+        ],
+        exercise:
+            "In `LessonView`, add `const [heading, setHeading] = useState(''); useEffect(() => setHeading(lesson.title), [lesson]);` and render `heading` in the `<h1>`. Switch lessons and notice the flash of the old title. Then replace it with `const heading = lesson.title;`.",
+    },
+    {
+        track: 'react',
+        slug: 'react-shared',
+        phrase: {
+            from: "View::share('name', config('app.name'));",
+            to: 'const { name } = usePage<SharedProps>().props;',
+        },
+        title: 'Shared data & typed unions',
+        intro: 'Here the two tracks meet: a Rust trait shares props with every page, and a TypeScript union plays the role of a Rust enum.',
+        flavor: 'Blade',
+        blade: code`
+// HandleInertiaRequests.php
+public function share(Request $request): array
+{
+    return [
+        ...parent::share($request),
+        'name' => config('app.name'),
+    ];
+}
+
+// Blade-only apps
+View::share('name', config('app.name'));`,
+        files: [
+            {
+                file: 'src/http/middleware/handle_inertia_requests.rs',
+                code: inertiaMiddlewareRs,
+                focus: 'async fn share',
+            },
+            {
+                file: 'resources/js/layouts/AppLayout.tsx',
+                code: appLayoutTsx,
+                focus: 'usePage<SharedProps>',
+            },
+            {
+                file: 'resources/js/types/index.ts',
+                code: typesTs,
+                focus: 'export type Lesson =',
+            },
+            {
+                file: 'resources/js/components/lessons/CodeCompare.tsx',
+                code: codeCompareTsx,
+                focus: 'switch (lesson.track)',
+            },
+        ],
+        concepts: [
+            'Shared props are set once in Rust, in `HandleInertiaRequests::share`, and arrive on every page. `usePage<SharedProps>().props.name` reads them anywhere.',
+            'The boundary is JSON: Rust struct → serde → JSON → TS interface. Nothing checks that the two sides agree, so keep `SharedProps` and `Todo` in step with the Rust code.',
+            "`type Lesson = RustLesson | ReactLesson` is a discriminated union on `track`, TypeScript's version of a Rust `enum` with data. Each variant carries different fields (`laravel` vs `blade`).",
+            '`switch (lesson.track)` narrows the type in each case, like `match`. The `never` default makes it exhaustive: add another track and it stops compiling, just like a missing `match` arm in Rust.',
+        ],
+        exercise:
+            'Finish the lesson-11 exercise: add `tagline: string` to `SharedProps` and render it in `AppLayout`. Then add another member to the `Lesson` union and watch the `never` check in `CodeCompare` fail.',
+    },
+];
+
+export function lessonProgress(todos: Todo[]): Map<string, Todo> {
+    return new Map(todos.flatMap((todo) => (todo.lesson_slug ? [[todo.lesson_slug, todo] as const] : [])));
+}
+
+export function lessonStatus(todo: Todo | undefined): LessonStatus {
+    if (!todo) {
+        return 'new';
+    }
+
+    return todo.completed_at === null ? 'started' : 'learned';
+}
