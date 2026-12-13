@@ -26,7 +26,9 @@ export default function AppLayout({ title, header, children }: Props) {
                 <header className="sticky top-0 z-10 border-b border-rule bg-surface/95 backdrop-blur">
                     <div className="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-6 py-3">
                         <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
-                            <p className="text-lg font-bold tracking-tight">Rust and React for Laravel developers</p>
+                            <p className="font-display text-xl font-semibold tracking-tight">
+                                Rust and React for Laravel developers
+                            </p>
                             <nav aria-label="Main" className="flex gap-1">
                                 {NAV.map((item) => {
                                     const active = url.startsWith(item.href);

@@ -17,9 +17,12 @@ export default function TodoPanel({ todos }: Props) {
     const visible = { all: todos, active, done }[filter];
 
     return (
-        <section aria-labelledby="todos-heading" className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+        <section
+            aria-labelledby="todos-heading"
+            className="flex flex-col gap-4 rounded-xl border border-rule bg-surface p-6 shadow-sm"
+        >
             <div>
-                <h2 id="todos-heading" className="text-xl font-bold">
+                <h2 id="todos-heading" className="font-display text-2xl font-semibold">
                     My todos
                 </h2>
                 <p className="text-sm text-muted">

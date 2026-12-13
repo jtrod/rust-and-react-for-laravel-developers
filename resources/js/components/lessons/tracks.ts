@@ -2,7 +2,16 @@ import type { Track } from '@/types';
 
 export const TRACKS: Record<
     Track,
-    { title: string; to: string; source: string; text: string; bar: string; tint: string; border: string }
+    {
+        title: string;
+        to: string;
+        source: string;
+        text: string;
+        bar: string;
+        tint: string;
+        wash: string;
+        border: string;
+    }
 > = {
     'rust-basics': {
         title: 'Rust basics',
@@ -11,6 +20,7 @@ export const TRACKS: Record<
         text: 'text-rust',
         bar: 'bg-rust',
         tint: 'bg-rust/8',
+        wash: 'bg-rust/[0.035]',
         border: 'border-rust',
     },
     rust: {
@@ -20,6 +30,7 @@ export const TRACKS: Record<
         text: 'text-rust',
         bar: 'bg-rust',
         tint: 'bg-rust/8',
+        wash: 'bg-rust/[0.035]',
         border: 'border-rust',
     },
     'ts-basics': {
@@ -29,6 +40,7 @@ export const TRACKS: Record<
         text: 'text-react',
         bar: 'bg-react',
         tint: 'bg-react/8',
+        wash: 'bg-react/[0.035]',
         border: 'border-react',
     },
     react: {
@@ -38,6 +50,7 @@ export const TRACKS: Record<
         text: 'text-react',
         bar: 'bg-react',
         tint: 'bg-react/8',
+        wash: 'bg-react/[0.035]',
         border: 'border-react',
     },
 };

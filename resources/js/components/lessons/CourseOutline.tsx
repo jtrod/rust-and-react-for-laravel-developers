@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { TRACKS } from '@/components/lessons/tracks';
 import { lessonStatus } from '@/lessons';
 import type { Lesson, LessonStatus, Todo, Track } from '@/types';
@@ -10,28 +12,54 @@ interface Props {
 }
 
 export default function CourseOutline({ lessons, current, progress, onSelect }: Props) {
+    const [opened, setOpened] = useState<Track[]>([]);
+
+    function toggle(track: Track) {
+        setOpened((tracks) => (tracks.includes(track) ? tracks.filter((t) => t !== track) : [...tracks, track]));
+    }
+
     return (
-        <nav aria-label="Course outline" className="flex flex-col gap-8">
+        <nav aria-label="Course outline" className="flex flex-col gap-6">
             {(Object.keys(TRACKS) as Track[]).map((track) => {
                 const style = TRACKS[track];
                 const inTrack = lessons.filter((lesson) => lesson.track === track);
                 const learned = inTrack.filter((lesson) => lessonStatus(progress.get(lesson.slug)) === 'learned');
+                const isCurrent = track === current.track;
+                const open = isCurrent || opened.includes(track);
+
                 return (
                     <section key={track}>
-                        <div className="mb-1 flex items-baseline justify-between">
-                            <h2 className="font-bold">{style.title}</h2>
-                            <span className="text-sm text-muted">
-                                {learned.length} of {inTrack.length}
-                            </span>
-                        </div>
-                        <div className="mb-3 h-1 rounded-full bg-rule">
+                        <h2>
+                            <button
+                                type="button"
+                                onClick={() => toggle(track)}
+                                disabled={isCurrent}
+                                aria-expanded={open}
+                                aria-controls={`outline-${track}`}
+                                className="group flex w-full items-center gap-2 rounded-md py-1 text-left enabled:hover:text-ink"
+                            >
+                                <span className="font-display text-lg font-semibold">{style.title}</span>
+                                <span className="ml-auto text-sm text-muted tabular-nums">
+                                    {learned.length} of {inTrack.length}
+                                </span>
+                                {!isCurrent && (
+                                    <span
+                                        aria-hidden
+                                        className={`text-muted transition-transform ${open ? 'rotate-90' : ''}`}
+                                    >
+                                        ›
+                                    </span>
+                                )}
+                            </button>
+                        </h2>
+                        <div className="mt-1 mb-3 h-1 rounded-full bg-rule">
                             <div
                                 className={`h-full rounded-full ${style.bar} transition-[width]`}
                                 style={{ width: `${(learned.length / inTrack.length) * 100}%` }}
                             />
                         </div>
 
-                        <ol className="flex flex-col">
+                        <ol id={`outline-${track}`} hidden={!open} className="flex flex-col">
                             {inTrack.map((lesson, i) => {
                                 const active = lesson.slug === current.slug;
                                 const status = lessonStatus(progress.get(lesson.slug));

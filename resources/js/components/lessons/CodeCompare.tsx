@@ -12,9 +12,9 @@ export default function CodeCompare({ lesson }: Props) {
     const track = TRACKS[lesson.track];
 
     return (
-        <div className="grid gap-4 min-[1800px]:grid-cols-2">
+        <div className="grid gap-4 xl:grid-cols-2">
             <Pane title={left.label} swatch="bg-php">
-                <CodeBlock code={left.code} />
+                <CodeBlock code={left.code} tall />
             </Pane>
             <SourcePane key={lesson.slug} lesson={lesson} title={track.source} />
         </div>
@@ -63,7 +63,7 @@ function SourcePane({ lesson, title }: { lesson: Lesson; title: string }) {
 
     return (
         <Pane title={title} swatch={track.bar} extra={tabs}>
-            <CodeBlock code={source.code} focus={source.focus} highlight={`${track.tint} ${track.border}`} tall />
+            <CodeBlock code={source.code} focus={source.focus} highlight={`${track.wash} ${track.border}`} tall />
         </Pane>
     );
 }
@@ -77,8 +77,8 @@ interface PaneProps {
 
 function Pane({ title, swatch, extra, children }: PaneProps) {
     return (
-        <section className="min-w-0 overflow-hidden rounded-lg border border-rule bg-surface">
-            <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-4 py-2.5">
+        <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-rule bg-surface shadow-sm">
+            <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-4 py-3">
                 <h3 className="flex items-center gap-2 text-sm font-bold">
                     <span className={`size-2.5 rounded-sm ${swatch}`} />
                     {title}
@@ -119,7 +119,7 @@ function CodeBlock({ code, focus, highlight = '', tall = false }: CodeBlockProps
             )}
             <pre
                 ref={container}
-                className={`relative overflow-auto py-3 font-mono text-[13px] leading-6 ${tall ? 'max-h-[36rem]' : ''}`}
+                className={`relative overflow-auto py-4 font-mono text-sm leading-6 ${tall ? 'max-h-[32rem]' : ''}`}
             >
                 {lines.map((line, i) => {
                     const focused = i >= start && i <= end;
@@ -130,7 +130,7 @@ function CodeBlock({ code, focus, highlight = '', tall = false }: CodeBlockProps
                             data-focus-start={i === start ? '' : undefined}
                             className={`flex border-l-[3px] pr-4 ${focused ? highlight : 'border-transparent'}`}
                         >
-                            <span className="w-12 shrink-0 pr-4 text-right text-muted/50 select-none">{i + 1}</span>
+                            <span className="w-12 shrink-0 pr-4 text-right text-muted select-none">{i + 1}</span>
                             <code className="whitespace-pre">{line || ' '}</code>
                         </div>
                     );
