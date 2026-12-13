@@ -309,6 +309,7 @@ $todo->titel;         // typo: silently null`,
         ],
         concepts: [
             'A `struct` is a class that holds only data: no inheritance, no `extends Model`. The `#[model]` attribute macro generates `query()`, `find()` and `delete()`, and derives `Clone`, `Debug` and `Serialize`.',
+            '`#[serde(skip)]` on `visitor` keeps that column out of the JSON sent to the browser, like adding it to `$hidden`.',
             'Every column is a typed field, so `todo.titel` is a compile error rather than a silent `null`.',
             '`String` is an owned, growable string. `u64` is an unsigned 64-bit integer. Rust has many number types where PHP has just `int`.',
             "`Option<Timestamp>` is PHP's `?Carbon`, except the compiler will not let you use the value until you have handled the `None` case.",
@@ -401,7 +402,10 @@ class TodoController extends Controller
 {
     public function index(): Response
     {
-        $todos = Todo::query()->orderBy('id')->get();
+        $todos = Todo::query()
+            ->where('visitor', session('visitor'))
+            ->orderBy('id')
+            ->get();
 
         return Inertia::render('Todos/Index', [
             'todos' => $todos,
@@ -414,12 +418,15 @@ class TodoController extends Controller
                 code: todosRs,
                 focus: 'pub async fn index',
             },
+            { file: 'src/models/todo.rs', code: todoModelRs, focus: 'pub async fn of' },
         ],
         concepts: [
             'Handlers are free `async fn`s, not methods. The module `todos.rs` groups them the way a controller class does.',
             '`-> laravel::Result<Page>` declares the outcome up front: an Inertia page, or an error.',
-            "`order_by(Todo::id)` uses a typed column constant, not the string `'id'`.",
-            '`.get().await?` gives a `Vec<Todo>`, a growable typed array (≈ `Collection<Todo>`).',
+            '`session: Session` is an extractor: asking for it in the signature is how a handler gets the session, like type-hinting `Request $request` and calling `$request->session()`.',
+            'Each browser only sees its own todos. `visitor(&session)` reads a random id from the session, and `Todo::of` filters by it, like a local scope `Todo::ofVisitor()`.',
+            "`Todo::visitor.eq(…)` and `order_by(Todo::id)` use typed column constants, not the strings `'visitor'` and `'id'`.",
+            '`Todo::of(…).await?` gives a `Vec<Todo>`, a growable typed array (≈ `Collection<Todo>`).',
             "`props! { todos }` is `['todos' => $todos]`. It works because `#[model]` derived `Serialize`, so serde turns the structs into JSON.",
             'A bare name in `props! { todos }` is borrowed, so you can still use `todos` afterwards. `todos => todos` would move it into the props instead.',
         ],
@@ -494,7 +501,10 @@ class StoreTodoRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:255'],
-            'lesson_slug' => ['nullable', 'string', 'max:64', 'unique:todos,lesson_slug'],
+            'lesson_slug' => [
+                'nullable', 'string', 'max:64',
+                Rule::unique('todos')->where('visitor', session('visitor')),
+            ],
         ];
     }
 }
@@ -514,14 +524,15 @@ public function store(StoreTodoRequest $request)
         ],
         concepts: [
             "`NewTodo` is a FormRequest with types: the struct is the shape, and `#[validate(…)]` holds each field's rules.",
-            '`#[validate(anyone)]` is `authorize(): true`, and it is mandatory.',
+            'Every input says who may submit it. `EditTodo` uses `#[validate(anyone)]`, which is `authorize(): true`.',
+            '`NewTodo` needs the session for one rule, so it implements `ValidatesRequest` instead: `authorize` returns `true`, and `rules` adds `Rule::unique(Todo::lesson_slug).filter(…)`, the `Rule::unique()->where()` you know.',
             '`fills = Todo` replaces `$fillable`: only these fields can be written from this request.',
             '`Valid(input): Valid<NewTodo>` destructures in the parameter list, unwrapping the validated struct straight into `input`. The handler only runs if validation passed.',
             '`String` is owned text and `&str` is a borrowed view of text. Input structs own their data, so they use `String`; a literal like `"Learn: Ownership"` is a `&str`.',
             "`create!(Todo { ..input })` looks like Rust's struct-update syntax but is macro syntax that copies matching fields. Real `..other` only works between values of the same type.",
         ],
         exercise:
-            'Delete the `#[validate(anyone)]` line above `NewTodo` and run `cargo check`. The error says the input has no authorization: Rust has turned a forgotten `authorize()` into a build failure. Put it back.',
+            'Delete the `#[validate(anyone)]` line above `EditTodo` and run `cargo check`. The error says the input has no authorization: Rust has turned a forgotten `authorize()` into a build failure. Put it back.',
     },
     {
         track: 'rust',
@@ -552,6 +563,7 @@ public function update(UpdateTodoRequest $request, Todo $todo)
             'You either own a value, borrow it read-only (`&T`, as many as you like), or borrow it mutably (`&mut T`, exactly one at a time).',
             '"Many readers or one writer" is enforced by the compiler. That is why "who changed this object?" bugs mostly disappear.',
             '`update!` borrows `todo` mutably, writes only the changed columns, and updates the struct in memory.',
+            "`laravel::abort_unless(todo.visitor == visitor(&session), 404)?` runs first: another visitor's todo answers as if it did not exist.",
             '`EditTodo` has only `title`. An `Option` field missing from a request would write `NULL`, so leaving `lesson_slug` out keeps a rename from wiping the lesson link.',
         ],
         exercise:
@@ -631,7 +643,7 @@ class TodoCompletionController extends Controller
             'Inspect an `Option` with `.is_some()`/`.is_none()`, or unpack it with `if let Some(at) = todo.completed_at { … }`.',
         ],
         exercise:
-            'Make `store` do nothing for an already-completed todo: start it with `if todo.completed_at.is_some() { return Ok(Redirect::back()); }`. Then write the test in lesson 13.',
+            'Make `store` do nothing for an already-completed todo: after the visitor check, add `if todo.completed_at.is_some() { return Ok(Redirect::back()); }`. Then write the test in lesson 13.',
     },
     {
         track: 'rust',
@@ -723,7 +735,7 @@ Todo::factory()->completed()->count(2)->create();`,
         concepts: [
             '`completed(self) -> Self` consumes the factory and returns a new one. That is the builder pattern, so `Todo::factory().completed().count(2)` chains like `->state()->count()`.',
             'In `|todo, _| todo.completed_at(laravel::now())`, `_` ignores the `Faker` argument you do not need.',
-            'A closure that captures an outside variable, such as a slug, needs `move` so it owns its copy: `move |todo, _| todo.lesson_slug(&slug)`.',
+            'A closure that captures an outside variable needs `move` so it owns its copy. The `of` state does this: `move |todo, _| todo.visitor(&visitor)`.',
             "Call custom states before `.count(n)`: `count` changes the builder's type, so `.count(2).completed()` does not compile. The types encode the order of operations.",
             '`#[seeder(default)]` is `DatabaseSeeder::run()`. Run it with `laravel migrate:fresh --seed`.',
         ],
@@ -741,9 +753,10 @@ Todo::factory()->completed()->count(2)->create();`,
         intro: 'Feature tests read almost like Pest, but URLs come from handlers and every test returns a Result.',
         laravel: code`
 it('completes a todo', function () {
-    $todo = Todo::factory()->create();
+    $todo = Todo::factory()->create(['visitor' => 'me']);
 
-    $this->from(route('todos.index'))
+    $this->withSession(['visitor' => 'me'])
+        ->from(route('todos.index'))
         ->post("/todos/{$todo->id}/completion")
         ->assertRedirect(route('todos.index'));
 
@@ -772,6 +785,7 @@ it('completes a todo', function () {
             "`.from(&route!(todos::index)?)` sets the `Referer` header, like Laravel's `$this->from()`. `assert_redirect_back()` then checks that the handler's `Redirect::back()` returned there. `.from` takes a `&str`, so you borrow the `String` that `route!` returns with `&`.",
             '`assert_inertia()` is `assertInertia(fn (Assert $page) => …)`: `.component("Lessons/Index")` checks the page and `.has_count("todos", 1)` checks its props. It fails if the page file is missing from `resources/js/pages`.',
             '`json!({ … })` writes JSON inline for the database assertions.',
+            '`.with_session(me())` starts the request with `visitor` already in the session, like `withSession()`. `Todo::factory().of(ME)` makes the todo belong to that visitor.',
             '`cargo test a_todo_can_be_completed` runs matching tests, like `--filter`.',
         ],
         exercise:

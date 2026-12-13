@@ -11,14 +11,6 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    create!(Todo {
-        title: "Read the Rust Book chapter on ownership"
-    })
-    .await?;
-    create!(Todo {
-        title: "Install rust-analyzer in the editor"
-    })
-    .await?;
     Todo::factory().completed().count(2).create().await?;
 
     Ok(())

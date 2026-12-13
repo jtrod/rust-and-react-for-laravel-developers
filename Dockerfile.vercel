@@ -1,0 +1,37 @@
+# Vercel builds this image and runs it as an autoscaling container function.
+
+FROM node:24-bookworm-slim AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+# Lessons embed Rust sources with ?raw imports, so the asset build needs the whole project.
+COPY . .
+RUN npm run build
+
+FROM rust:1-bookworm AS server
+WORKDIR /app
+# Compile the dependencies against stub sources first. This layer only rebuilds when
+# Cargo.toml or Cargo.lock change, so a code change recompiles just the app.
+COPY Cargo.toml Cargo.lock build.rs ./
+RUN mkdir src \
+    && echo 'fn main() {}' > src/main.rs \
+    && touch src/lib.rs \
+    && cargo build --release --locked \
+    && rm -rf src target/release/.fingerprint/todo-*
+COPY . .
+RUN cargo build --release --locked
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=server /app/target/release/todo ./todo
+COPY --from=assets /app/public ./public
+COPY resources/views ./resources/views
+RUN mkdir -p storage/app storage/framework storage/logs
+ENV APP_ENV=production \
+    SERVER_HOST=0.0.0.0 \
+    SERVER_PORT=80
+EXPOSE 80
+CMD ["./todo"]
