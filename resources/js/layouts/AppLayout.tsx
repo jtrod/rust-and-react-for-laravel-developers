@@ -14,6 +14,8 @@ const NAV = [
     { href: '/todos', label: 'Example app' },
 ];
 
+const SOURCE_URL = 'https://github.com/jtrod/rust-and-react-for-laravel-developers';
+
 export default function AppLayout({ title, header, children }: Props) {
     const { name } = usePage<SharedProps>().props;
     const { url } = usePage();
@@ -48,6 +50,12 @@ export default function AppLayout({ title, header, children }: Props) {
                                         </Link>
                                     );
                                 })}
+                                <a
+                                    href={SOURCE_URL}
+                                    className="rounded-md px-3 py-1.5 text-sm font-bold text-muted hover:bg-paper hover:text-ink"
+                                >
+                                    Source on GitHub
+                                </a>
                             </nav>
                         </div>
                         {header}
