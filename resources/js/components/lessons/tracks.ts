@@ -16,7 +16,7 @@ export const TRACKS: Record<
     'rust-basics': {
         title: 'Rust basics',
         to: 'Rust',
-        source: 'Rust, runnable with cargo test',
+        source: 'Rust, runnable with cargo',
         text: 'text-rust',
         bar: 'bg-rust',
         tint: 'bg-rust/8',
@@ -36,7 +36,7 @@ export const TRACKS: Record<
     'ts-basics': {
         title: 'TypeScript basics',
         to: 'TypeScript',
-        source: 'TypeScript, runnable with npm run test:basics',
+        source: 'TypeScript, runnable with node',
         text: 'text-react',
         bar: 'bg-react',
         tint: 'bg-react/8',

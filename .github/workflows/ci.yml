@@ -55,6 +55,9 @@ jobs:
             - name: Test
               run: cargo test
 
+            - name: Run the Rust basics examples
+              run: for example in variables strings control_flow collections structs; do cargo run --quiet --example "$example"; done
+
     frontend:
         name: Frontend
         runs-on: ubuntu-latest
@@ -74,6 +77,9 @@ jobs:
 
             - name: Lint and format
               run: npm run check
+
+            - name: TypeScript basics
+              run: npm run test:basics && npm run examples
 
             - name: Build assets
               run: npm run build

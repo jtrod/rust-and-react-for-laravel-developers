@@ -1,3 +1,13 @@
+import collectionsRs from '/examples/collections.rs?raw';
+import controlFlowRs from '/examples/control_flow.rs?raw';
+import stringsRs from '/examples/strings.rs?raw';
+import structsRs from '/examples/structs.rs?raw';
+import arraysObjectsTs from '/examples/ts/arrays-objects.ts?raw';
+import functionsTs from '/examples/ts/functions.ts?raw';
+import modulesAsyncTs from '/examples/ts/modules-async.ts?raw';
+import typesExampleTs from '/examples/ts/types.ts?raw';
+import variablesTs from '/examples/ts/variables.ts?raw';
+import variablesRs from '/examples/variables.rs?raw';
 import cargoToml from '/Cargo.toml?raw';
 import todosMigration from '/database/migrations/2026_12_13_154655_create_todos_table.rs?raw';
 import seeders from '/database/seeders/mod.rs?raw';
@@ -37,6 +47,8 @@ export const lessons: Lesson[] = [
         title: 'Variables & types',
         intro: 'PHP variables can hold anything and change at any time. Rust bindings are typed, immutable by default, and the compiler infers most of the types for you.',
         php: code`
+const MAX_TITLE = 255;
+
 $title = 'Learn Rust';
 $count = 0;
 $count++;
@@ -44,25 +56,31 @@ $count++;
 $todos = 3; // int
 $progress = 0.5; // float
 $done = $todos > 2; // bool
+dump($title, $count, $progress, $done);
 
 $completed = 2;
 $total = 3;
-$completed / $total; // 0.666…: the int silently became a float
-intdiv($completed, $total); // 0
+dump($completed / $total); // 0.666…: the int silently became a float
+dump(intdiv($completed, $total)); // 0
 
 $input = ' 42 ';
-$input = (int) trim($input);
+$input = Str::of($input)->trim()->toInteger();
+dump($input);
 
-const MAX_TITLE = 255;`,
-        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod variables' }],
+dump(MAX_TITLE);`,
+        files: [
+            { file: 'examples/variables.rs', code: variablesRs },
+            { file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod variables' },
+        ],
         concepts: [
-            'Every basics lesson is a module in `tests/rust_basics.rs`. `cargo test --test rust_basics variables` runs just this one. Change a value in an `assert_eq!` and watch it fail.',
+            'The first tab is the same program in Rust. `cargo run --example variables` runs it, the way you would paste the PHP into `php artisan tinker`. The `tests/rust_basics.rs` tab holds the exercises: `cargo test --test rust_basics variables` runs just this lesson.',
+            '`dbg!(value)` is `dump()`: it prints the expression, its value, and the file and line it came from. `println!("{value}")` is `echo`.',
             '`let` declares a binding that cannot change. Write `let mut` when it must. The compiler complains if you forget `mut`, and warns if you add it for nothing.',
             'Types are inferred from the value, so `let inferred = 42;` is an `i32`. Annotate with `let todos: u32 = 3;` when you want a specific type.',
             'Integers come in sizes and signs: `i32`, `u32`, `u64`, and `usize` for lengths and indexes. Floats are `f64`. PHP has one `int` and one `float`.',
             'Nothing is converted for you. `2 / 3` between integers is `0`, and adding a `u32` to an `f64` does not compile. Convert explicitly with `as f64`.',
-            'Shadowing: `let input = input.trim();` declares a new binding with the same name, even with a new type. It is how you go from text to number without `$inputString` and `$inputNumber`.',
-            '`const MAX_TITLE: usize = 255;` always has a type, and its value is known at compile time.',
+            'Shadowing: `let input: u32 = input.trim().parse().unwrap();` declares a new binding with the same name and a new type. It replaces `Str::of($input)->trim()->toInteger()`, except that `parse` can fail, so it returns a `Result` and `.unwrap()` says "crash if it isn\'t a number".',
+            '`const MAX_TITLE: usize = 255;` always has a type, and its value is known at compile time, like a class constant.',
         ],
         exercise:
             'In `bindings_are_immutable_unless_marked_mut`, remove `mut` and run `cargo test --test rust_basics variables`. Read error E0384, "cannot assign twice to immutable variable", then put `mut` back.',
@@ -70,33 +88,47 @@ const MAX_TITLE = 255;`,
     {
         track: 'rust-basics',
         slug: 'rust-strings',
-        phrase: { from: '"{$name} has {$count} todos"', to: 'format!("{name} has {count} todos")' },
+        phrase: { from: "Str::slug('Learn Rust today')", to: '"Learn Rust today".slug()' },
         title: 'Strings',
-        intro: 'PHP has one string type. Rust has two: `String`, which owns its text and can grow, and `&str`, a borrowed view of text that lives somewhere else.',
+        intro: 'PHP has one string type. Rust has two: `String`, which owns its text and can grow, and `&str`, a borrowed view of text that lives somewhere else. Most of `Str::` comes along as methods.',
         php: code`
 $borrowed = 'todo';
 $owned = 'my ';
 $owned .= $borrowed;
+dump($owned);
 
+[$name, $count] = ['Taylor', 3];
 $message = "{$name} has {$count} todos";
+dump($message);
 
-trim('  Learn Rust  ');
-strtoupper('Learn Rust');
-str_contains($title, 'Rust');
-str_replace('Rust', 'React', $title);
+$title = 'Learn Rust';
+dump(Str::of('  Learn Rust  ')->trim()->upper());
+dump(Str::contains($title, 'Rust'));
+dump(Str::replace('Rust', 'React', $title));
+dump(Str::slug('Learn Rust today'));
+dump(Str::headline('lesson_slug'));
+dump(Str::limit('Ownership is the big idea', 9));
+dump(Str::plural('todo'));
+
+dump(shout($title));
 
 function shout(string $text): string
 {
-    return strtoupper($text).'!';
+    return Str::upper($text).'!';
 }`,
-        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod strings' }],
+        files: [
+            { file: 'examples/strings.rs', code: stringsRs },
+            { file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod strings' },
+        ],
         concepts: [
+            'The first tab runs with `cargo run --example strings`. The tests tab holds the exercises: `cargo test --test rust_basics strings`.',
             'A literal like `"todo"` is a `&str`: borrowed text baked into the program. `String::from("my ")` or `"my ".to_string()` makes an owned `String` you can change.',
             '`.push_str()` is `.=`. Joining with `+` exists but uses up the left-hand `String`, so prefer `format!`.',
-            '`format!("{name} has {count} todos")` is interpolation. `{name}` reads a variable in scope, and `{task:?}` prints debug output, a bit like `var_dump`.',
-            'String functions are methods: `trim()`, `to_uppercase()`, `contains()`, `replace()`. There is no global `str_*` family.',
+            '`format!("{name} has {count} todos")` is interpolation. `{name}` reads a variable in scope, and `{task:?}` prints debug output, like `dump()`.',
+            'The basics are standard methods on the string itself: `trim()`, `to_uppercase()`, `contains()`, `replace()`. You call them on the value, not through a facade.',
+            'Laravel for Rust brings the rest of `Str::` as a trait. With `use laravel::str::Str;` (the `laravel::prelude` already includes it), every string gains `.slug()`, `.headline()`, `.limit()`, `.plural()`, `.snake()`, `.studly()` and more. A trait adds methods to a type you did not write, like a `Str::macro()` that works on every string.',
             'Take `&str` in parameters and return `String`. A `&String` turns into a `&str` automatically, so `shout(&owned)` and `shout("done")` both work.',
-            'Strings are UTF-8 and cannot be indexed with `title[0]`, because one character can take several bytes. Walk characters with `title.chars()`.',
+            'Strings are UTF-8 and cannot be indexed with `title[0]`, because one character can take several bytes. Walk characters with `title.chars()`, or use `.take(1)` from `Str`.',
         ],
         exercise:
             'Add a test that builds `"3 of 5 lessons learned"` with `format!` from two `u32` variables. Then try `let first = "Rust"[0];` and read why it does not compile.',
@@ -111,18 +143,25 @@ function shout(string $text): string
         title: 'Control flow & match',
         intro: "Rust's `if`, `match` and `loop` are expressions that produce a value, so the ternary operator and many temporary variables disappear.",
         php: code`
+$completed = 3;
+$total = 3;
+
 $label = $completed === 1 ? 'todo' : 'todos';
+dump($label);
 
 $status = match (true) {
     $completed === 0 => 'not started',
     $completed === $total => 'finished',
     default => 'in progress',
 };
+dump($status);
 
 $sum = 0;
 foreach (range(1, 3) as $n) {
     $sum += $n;
 }
+dump($sum);
+dump(collect(range(1, 3))->sum());
 
 $attempts = 0;
 while (true) {
@@ -132,14 +171,20 @@ while (true) {
         $result = $attempts * 10;
         break;
     }
-}`,
-        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod control_flow' }],
+}
+dump($result);`,
+        files: [
+            { file: 'examples/control_flow.rs', code: controlFlowRs },
+            { file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod control_flow' },
+        ],
         concepts: [
-            '`if` returns a value, so `let label = if … { "todo" } else { "todos" };` replaces the ternary. Conditions need no parentheses, but they must be a real `bool`: `if count { … }` does not compile.',
+            'The first tab runs with `cargo run --example control_flow`. The tests tab holds the exercises: `cargo test --test rust_basics control_flow`.',
+            '`if` returns a value, so `let label = if … { "todo" } else { "todos" };` replaces the ternary. Conditions need no parentheses, but they must be a real `bool`: `if count { … }` does not compile, where PHP and Blade would happily test any truthy value.',
             '`==` only compares values of the same type, so there is no `==` versus `===`. Comparing a `u32` with a `&str` is a compile error.',
             "`match` is PHP 8's `match` with patterns: ranges like `1..=9`, guards like `n if n == total`, and `_` for `default`. It must cover every case, or it does not compile.",
             '`for n in 1..=3` loops over a range: `..=` includes the end and `..` excludes it. `for todo in &todos` loops over a collection without consuming it.',
-            '`loop` runs until `break`, and `break value` makes the whole loop evaluate to that value. `while condition { … }` works as in PHP.',
+            'A range is an iterator, so `(1..=3).sum()` is `collect(range(1, 3))->sum()`. The Collection-style methods in the next lesson work on it directly.',
+            '`loop` runs until `break`, and `break value` makes the whole loop evaluate to that value, so `$result` needs no declaration outside the loop. `while condition { … }` works as in PHP.',
         ],
         exercise:
             'In `status`, delete the `_ => "in progress"` arm and run `cargo test --test rust_basics control_flow`. Error E0004, "non-exhaustive patterns", lists the numbers you no longer handle. Put the arm back.',
@@ -149,36 +194,39 @@ while (true) {
         slug: 'rust-collections',
         phrase: {
             from: 'collect($points)->filter(fn ($p) => $p > 2)->map(fn ($p) => $p * 2)',
-            to: 'points.into_iter().filter(|&p| p > 2).map(|p| p * 2)',
+            to: 'points.iter().filter(|&&p| p > 2).map(|p| p * 2)',
         },
         title: 'Vec, HashMap & iterators',
-        intro: "PHP's array is a list and a dictionary at once. Rust splits it into `Vec` for lists and `HashMap` for keyed data, and replaces `array_map` with iterator chains that read like Laravel collections.",
+        intro: "PHP's array is a list and a dictionary at once, and Laravel wraps both in `collect()`. Rust splits them into `Vec` for lists and `HashMap` for keyed data, and its iterator chains read like Collection methods.",
         php: code`
-$titles = ['Install Rust', 'Read the book'];
-$titles[] = 'Build the todo app';
-count($titles);
-$titles[9] ?? null;
+$titles = collect(['Install Rust', 'Read the book']);
+$titles->push('Build the todo app');
+dump($titles->count());
+dump($titles->get(9)); // null
 
-$progress = [];
-$progress['rust-basics'] = true;
-$progress['react-state'] ?? null;
+$progress = collect();
+$progress->put('rust-basics', true);
+dump($progress->get('react-state')); // null
 
-collect([3, 8, 1, 5])
-    ->filter(fn ($p) => $p > 2)
-    ->map(fn ($p) => $p * 2)
-    ->values()
-    ->all();
-array_sum($points);
+$points = [3, 8, 1, 5];
+$doubled = collect($points)->filter(fn ($p) => $p > 2)->map(fn ($p) => $p * 2)->values()->all();
+dump($doubled);
+dump(collect($points)->sum());
 
-collect($titles)->contains(fn ($t) => str_starts_with($t, 'Learn'));`,
-        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod collections' }],
+dump($titles->contains(fn ($t) => Str::startsWith($t, 'Read')));
+dump($titles->search('Read the book')); // 1`,
+        files: [
+            { file: 'examples/collections.rs', code: collectionsRs },
+            { file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod collections' },
+        ],
         concepts: [
-            '`vec![…]` creates a `Vec`, a growable list in which every item has the same type. `.push()` is `$titles[] =` and `.len()` is `count()`.',
-            '`titles[9]` panics when the index is out of range. `titles.get(9)` returns an `Option` instead (`None` here), the safe version of `?? null`.',
-            '`HashMap::new()` is the keyed array. `.get(key)` also returns an `Option`, because the key might be missing. Import it with `use std::collections::HashMap;`.',
+            'The first tab runs with `cargo run --example collections`. The tests tab holds the exercises: `cargo test --test rust_basics collections`.',
+            '`vec![…]` creates a `Vec`, a growable list in which every item has the same type: a typed `Collection`. `.push()` is `->push()` and `.len()` is `->count()`.',
+            '`titles[9]` panics when the index is out of range. `titles.get(9)` returns an `Option` instead (`None` here), where `->get(9)` returns `null`.',
+            '`HashMap::new()` is the keyed collection: `.insert()` is `->put()`. Its `.get(key)` also returns an `Option`, because the key might be missing. Import it with `use std::collections::HashMap;`.',
             '`[3, 8, 1, 5]` without `vec!` is a fixed-size array, for when the length never changes.',
-            '`.iter()` and `.into_iter()` start a lazy chain, like `collect()`. `filter`, `map`, `any`, `position`, `count` and `sum` read like Collection methods, and nothing runs until a consumer such as `.collect()` or `.sum()`.',
-            '`.collect()` needs to know what to build, so you name the target type: `let doubled: Vec<i32> = …`.',
+            '`.iter()` starts a chain like `collect()`. `filter`, `map`, `sum` and `count` keep their names, `any` is `->contains(fn)` and `position` is `->search()`. Iterators are lazy like a `LazyCollection`: nothing runs until a consumer such as `.collect()` or `.sum()`.',
+            '`.collect()` needs to know what to build, so you name the target type: `let doubled: Vec<i32> = …`. There is no `->values()`, because a `Vec` never has gaps in its keys.',
         ],
         exercise:
             'Write `fn titles_with(word: &str, titles: &[&str]) -> Vec<String>` that keeps the titles containing `word` and upper-cases them, using `filter`, `map` and `collect`. Test it with the titles from `iterator_helpers_read_like_collections`.',
@@ -214,17 +262,23 @@ final class Task
 
 $task = new Task('Learn structs');
 $task->complete();
+dump($task->label());
 
 $copy = clone $task;
-$task == $copy;`,
-        files: [{ file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod structs' }],
+dump($task == $copy);
+dump($task);`,
+        files: [
+            { file: 'examples/structs.rs', code: structsRs },
+            { file: 'tests/rust_basics.rs', code: rustBasicsRs, focus: 'mod structs' },
+        ],
         concepts: [
-            'A `struct` lists typed fields. Its methods live separately in `impl Task { … }`.',
-            '`fn new(title: &str) -> Self` is a convention, not a keyword: an associated function called as `Task::new(…)`, like a static constructor.',
+            'The first tab runs with `cargo run --example structs`. The tests tab holds the exercises: `cargo test --test rust_basics structs`.',
+            'A `struct` lists typed fields, like a DTO or a `spatie/laravel-data` object. Its methods live separately in `impl Task { … }`.',
+            '`fn new(title: &str) -> Self` is a convention, not a keyword: an associated function called as `Task::new(…)`, like a static `Task::make()` constructor.',
             'The first parameter says what a method needs: `&self` reads, `&mut self` changes, and plain `self` uses the value up. It replaces `$this` and puts mutation in the signature.',
             '`task.complete()` only compiles if `task` was declared with `let mut`.',
-            '`#[derive(Debug, Clone, PartialEq)]` generates `{:?}` printing, `.clone()` and `==`. PHP gives every object these; Rust makes you opt in.',
-            "Fields are private to their module unless marked `pub`. That is why the app's `Todo` model writes `pub title: String`.",
+            '`#[derive(Debug, Clone, PartialEq)]` generates `dbg!` printing, `.clone()` and `==`. PHP gives every object these; Rust makes you opt in, the way a model opts in to behaviour with `use HasFactory;`.',
+            "Fields are private to their module unless marked `pub`. That is why the app's `Todo` model writes `pub title: String`. The model is this same kind of struct plus `#[model]`, as the backend track shows.",
         ],
         exercise:
             'Add `fn reopen(&mut self)` to `Task`, call it on a task bound with plain `let`, and read error E0596. Then fix it and add a `#[test]` that completes and reopens a task.',
@@ -271,6 +325,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'Everything is private by default. `pub` exports it, and `use crate::models::Todo;` imports it, like PHP `use`.',
             '`src/app.rs` is `bootstrap/app.php`: the same `Application::configure()` builder, with Rust closures `|routing, _| { … }` instead of `function (…) { … }`.',
             'Daily loop: `cargo check` (fast type-check), `cargo clippy` (≈ Larastan), `cargo fmt` (≈ Pint), `cargo test` (≈ `php artisan test`).',
+            'Artisan is still here: `laravel route:list`, `laravel migrate` and `laravel make:migration` work as they do in Artisan, or `cargo run -- route:list` without the CLI installed.',
         ],
         exercise:
             'In `src/lib.rs`, comment out `pub mod models;` and run `cargo check`. Read the unresolved-import errors, then run `rustc --explain` with the error code it prints. Restore the line.',
@@ -314,6 +369,7 @@ $todo->titel;         // typo: silently null`,
             '`String` is an owned, growable string. `u64` is an unsigned 64-bit integer. Rust has many number types where PHP has just `int`.',
             "`Option<Timestamp>` is PHP's `?Carbon`, except the compiler will not let you use the value until you have handled the `None` case.",
             "`$casts` disappears: the field's type is the cast.",
+            'Traits you `use` in a model, such as `HasFactory` or `HasUuids`, become attributes and derives: `#[model]` and the `#[factory(Todo)]` beside it generate that behaviour at compile time.',
         ],
         exercise:
             'Change `completed_at: Option<Timestamp>` to `completed_at: Timestamp` and run `cargo check`. Follow the "mismatched types" (E0308) errors into `completed_todos.rs`, where `None` no longer fits. Revert.',
@@ -476,6 +532,7 @@ $todo = Todo::findOrFail($id); // throws ModelNotFoundException`,
             'Handle them with `match` (exhaustive: the compiler checks every case) or `if let Some(x) = …`.',
             'In the middleware, `.ok().and_then(…)` turns a `Result` into an `Option` without a single `if`, a bit like `optional($x)?->foo`.',
             '`.unwrap()` means "crash (panic) if this is an error". It is fine in tests and scripts; avoid it in handlers.',
+            'Swallowing an error on purpose is `rescue()`: `.unwrap_or_default()` or `.ok()` turn a failure into a fallback value. `abort_unless(…)?` is the `abort_unless()` helper, returning the error instead of throwing it.',
         ],
         exercise:
             'In `store`, replace `create!(Todo { ..input }).await?;` with a `match` that has `Ok(_) => {}` and `Err(error) => return Err(error)` arms. It behaves identically, because that is exactly what `?` does for you. Revert.',
@@ -641,6 +698,7 @@ class TodoCompletionController extends Controller
             '`completed_at: laravel::now()` fills an `Option` column; the macro wraps it in `Some(…)` for you.',
             '`completed_at: None` is `null`. Where the type cannot be inferred, such as in a factory, you write `None::<Timestamp>`. That `::<T>` is called the turbofish.',
             'Inspect an `Option` with `.is_some()`/`.is_none()`, or unpack it with `if let Some(at) = todo.completed_at { … }`.',
+            '`todo.completed_at.map(|at| …)` is `optional($todo->completed_at)` or `$todo->completed_at?->…`: the closure only runs when there is a value, and `.unwrap_or(…)` supplies the `??` fallback.',
         ],
         exercise:
             'Make `store` do nothing for an already-completed todo: after the visitor check, add `if todo.completed_at.is_some() { return Ok(Redirect::back()); }`. Then write the test in lesson 13.',
@@ -689,6 +747,7 @@ interface HasDefinition
             '`impl TodoFactory { … }` without `for` adds ordinary methods to that one type.',
             '`-> impl IntoCreate<Todo>` means "returns some type that implements this trait", like returning an interface type.',
             '`#[derive(…)]` and `#[model]` generate trait implementations (`Clone`, `Debug`, `Serialize`) for you.',
+            'Traits also do the job of `Str::macro()` and `Collection::macro()`: implementing a trait for a type you did not write adds methods to it everywhere the trait is imported. That is how `"Learn Rust".slug()` works.',
         ],
         exercise:
             'In `share`, add `tagline => "Learn by building"` to the `props!`. Then do lesson R9 to read it in React.',
@@ -801,28 +860,37 @@ it('completes a todo', function () {
 $title = 'Learn TypeScript';
 $count = 0;
 $count++;
+dump($title, $count);
 
 $todos = 3; // int
 $progress = 0.5; // float
-7 / 2; // 3.5
-intdiv(7, 2); // 3
+dump($todos, $progress);
+dump(7 / 2); // 3.5
+dump(intdiv(7, 2)); // 3
 
-'1' == 1; // true
-'1' === 1; // false
+$input = '1';
+dump($input == 1); // true: PHP converts for you
+dump($input === 1); // false
 
+$name = 'Taylor';
 $message = "{$name} has {$count} todos";
+dump($message);
 
-$completedAt = null;
-$completedAt ?? 'not done';`,
-        files: [{ file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('variables'" }],
+$completedAt = null; // ?Carbon
+dump($completedAt?->toDateString() ?? 'not done');`,
+        files: [
+            { file: 'examples/ts/variables.ts', code: variablesTs },
+            { file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('variables'" },
+        ],
         concepts: [
-            'Every TypeScript basics lesson is a `describe` block in `tests/ts_basics.test.ts`. `npm run test:basics` runs them with Node, and `npm run types:check` checks their types.',
+            'The first tab is the same program in TypeScript. `node examples/ts/variables.ts` runs it, the way you would paste the PHP into `php artisan tinker`. The `tests/ts_basics.test.ts` tab holds the exercises: `npm run test:basics` runs them, and `npm run types:check` checks their types.',
+            '`console.log(…)` is `dump()`. In the browser it prints to the DevTools console, where you can expand objects as you would in a `dump()` in the debug bar.',
             '`const` is a binding you cannot reassign, and `let` is one you can. Prefer `const`, and never use the old `var`. A `const` array or object can still change inside; only the name is fixed.',
             'There is one number type, `number`, so `7 / 2` is `3.5`. `Math.floor` replaces `intdiv`.',
             'Types are inferred: `const progress = 0.5` is a `number`. Annotate with `const done: boolean = …` when it helps.',
-            "Always use `===`. `==` converts types like PHP's `==` does. `unknown` is a safe `mixed`: you must check it before you can use it.",
+            "Always use `===`. `==` converts types like PHP's `==` does, and the linter rejects it. `unknown` is a safe `mixed`: you must check or convert it, as `Number(input)` does, before you can use it.",
             'Template literals use back-quotes instead of quotes, and `${name}` instead of `{$name}`.',
-            'There are two kinds of nothing: `null`, set on purpose, and `undefined`, meaning never set. `??` treats both as missing, like PHP.',
+            'There are two kinds of nothing: `null`, set on purpose, and `undefined`, meaning never set. `?.` and `??` treat both as missing, like `?->` and `??` on a nullable Carbon.',
         ],
         exercise:
             'In `types are inferred or annotated`, change `const todos: number = 3` to `= "3"` and run `npm run types:check`. Read error TS2322, then undo it. Then add `title = "x";` to the first test and read TS2588.',
@@ -846,19 +914,22 @@ function greet(?string $name = null): string
 
 $prefix = 'Learn: ';
 $withPrefix = fn (string $title) => $prefix.$title;
-$withPrefixToo = function (string $title) use ($prefix) {
-    return $prefix.$title;
-};
 
 $apply = fn (int $value, callable $fn) => $fn($value);
-$apply(4, fn ($n) => $n * 2);`,
-        files: [{ file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('functions'" }],
+
+dump(label('Learn TS'), greet(), $withPrefix('Rust'), $apply(4, fn ($n) => $n * 2));
+dump(collect(['Rust', 'React'])->map($withPrefix)->all());`,
+        files: [
+            { file: 'examples/ts/functions.ts', code: functionsTs },
+            { file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('functions'" },
+        ],
         concepts: [
+            'The first tab runs with `node examples/ts/functions.ts`. The tests tab holds the exercises.',
             'Types come after the name: `title: string`, and the return type after the parentheses, `): string`. Default values work as in PHP.',
             '`name?: string` is optional: callers may leave it out, and inside the function it is `string | undefined`.',
-            'Arrow functions, `(title) => …`, are short closures. Every closure captures outside variables automatically, so there is no `use ($prefix)`.',
-            'Functions are values. A parameter typed `(n: number) => number` is a typed `callable`, so TypeScript checks what you pass in.',
-            'React event handlers are these functions: `onClick={() => …}` passes an arrow function as a value.',
+            'Arrow functions, `(title) => …`, are short closures like `fn`. Every closure captures outside variables automatically, so there is never a `function () use ($prefix)`.',
+            'Functions are values. A parameter typed `(n: number) => number` is a typed `callable`, so TypeScript checks what you pass in. Passing `withPrefix` to `.map()` is `->map($withPrefix)`.',
+            'React event handlers are these functions: `onClick={() => …}` passes an arrow function as a value, where Blade would write `wire:click="…"`.',
             '`+` joins strings, where PHP uses `.`.',
         ],
         exercise:
@@ -867,39 +938,46 @@ $apply(4, fn ($n) => $n * 2);`,
     {
         track: 'ts-basics',
         slug: 'ts-arrays-objects',
-        phrase: { from: 'array_filter($points, fn ($p) => $p > 2)', to: 'points.filter((p) => p > 2)' },
+        phrase: { from: 'collect($points)->filter(fn ($p) => $p > 2)', to: 'points.filter((p) => p > 2)' },
         title: 'Arrays & objects',
         intro: "PHP's array does two jobs. TypeScript uses arrays for lists and objects for keyed data, and the array helpers are methods you chain like a Laravel collection.",
         php: code`
 $points = [3, 8, 1, 5];
 
-array_map(fn ($p) => $p * 2, array_filter($points, fn ($p) => $p > 2));
-array_sum($points);
-collect($points)->first(fn ($p) => $p > 4);
+dump(collect($points)->filter(fn ($p) => $p > 2)->map(fn ($p) => $p * 2)->values()->all());
+dump(collect($points)->sum());
+dump(collect($points)->first(fn ($p) => $p > 4));
 
 $todo = ['id' => 1, 'title' => 'Learn objects', 'completed_at' => null];
-$todo['title'];
+dump(Arr::get($todo, 'title'));
 
 ['title' => $title] = $todo;
-$first = $points[0];
-$rest = array_slice($points, 1);
+[$first, $rest] = [Arr::first($points), array_slice($points, 1)];
+dump($title, $first, $rest);
 
 $renamed = [...$todo, 'title' => 'New'];
-[...$points, 9];
+$withoutCompletedAt = Arr::except($todo, 'completed_at');
+dump($renamed, $todo['completed_at'], $withoutCompletedAt);
+dump([...$points, 9]);
 
-$user?->profile?->city ?? 'unknown';`,
-        files: [{ file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('arrays and objects'" }],
+$user = [];
+dump(data_get($user, 'profile.city', 'unknown'));`,
+        files: [
+            { file: 'examples/ts/arrays-objects.ts', code: arraysObjectsTs },
+            { file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('arrays and objects'" },
+        ],
         concepts: [
-            'Arrays are lists only. `filter`, `map`, `reduce`, `find` and `some` are methods that chain left to right, instead of nesting `array_map(array_filter(…))`.',
-            '`filter` and `map` return new arrays and leave the original alone. `push` and `sort` change it in place, which matters for React state.',
-            'Keyed data is an object literal, `{ id: 1, title: "…" }`. Read a field with a dot, `todo.title`, not `$todo["title"]`.',
+            'The first tab runs with `node examples/ts/arrays-objects.ts`. The tests tab holds the exercises.',
+            'Arrays are lists only, and they come with Collection methods built in: `filter`, `map`, `find` (≈ `->first(fn)`), `some` (≈ `->contains(fn)`) and `reduce` chain left to right, with no `collect()` to wrap them in. There is no `sum()`, so `reduce` adds the numbers up.',
+            '`filter` and `map` return new arrays and leave the original alone, and there are no gaps to close with `->values()`. `push` and `sort` change the array in place, which matters for React state.',
+            'Keyed data is an object literal, `{ id: 1, title: "…" }`. Read a field with a dot, `todo.title`, instead of `$todo["title"]` or `Arr::get`.',
             'Destructuring: `const { title } = todo` and `const [first, ...rest] = points`. React props arrive this way, as in `function TodoItem({ todo }: Props)`.',
-            '`{ ...todo, title: "New" }` copies an object and overrides one field. It is how React updates state without changing the old value.',
-            '`?.` and `??` behave as in PHP 8.',
+            '`{ ...todo, title: "New" }` copies an object and overrides one field, and `const { completedAt, ...rest } = todo` is `Arr::except`. It is how React updates state without changing the old value.',
+            '`user.profile?.city ?? "unknown"` is `data_get($user, "profile.city", "unknown")`, checked by the compiler instead of a dotted string.',
             '`===` on two arrays or objects compares identity, not contents, so `[1] === [1]` is `false`. The tests use `assert.deepEqual` to compare contents.',
         ],
         exercise:
-            "Add a test that gets the titles of the done todos from `[{ title: 'a', done: true }, { title: 'b', done: false }]` with `filter` and `map`. Then count them with `reduce` instead.",
+            "Add a test that gets the titles of the done todos from `[{ title: 'a', done: true }, { title: 'b', done: false }]` with `filter` and `map`, like `->where('done', true)->pluck('title')`. Then count them with `reduce` instead.",
     },
     {
         track: 'ts-basics',
@@ -925,32 +1003,45 @@ enum Status: string
     case New = 'new';
     case Started = 'started';
     case Learned = 'learned';
+
+    public function next(): self
+    {
+        return $this === self::New ? self::Started : self::Learned;
+    }
 }
 
-/** @return array{ok: true, value: int}|array{ok: false, error: string} */
-function result(): array { … }
+/** @param array{ok: true, value: int}|array{ok: false, error: string} $result */
+function describeResult(array $result): string
+{
+    return $result['ok'] ? "got {$result['value']}" : "failed: {$result['error']}";
+}
 
 /**
  * @template T
- * @param T[] $items
+ * @param  Collection<int, T>  $items
  * @return T|null
  */
-function firstOf(array $items): mixed
+function firstOf(Collection $items): mixed
 {
-    return $items[0] ?? null;
-}`,
+    return $items->first();
+}
+
+$task = new Task(id: 1, title: 'Learn interfaces');
+dump($task, Status::New->next(), describeResult(['ok' => false, 'error' => 'nope']), firstOf(collect([$task]))?->title);`,
         files: [
+            { file: 'examples/ts/types.ts', code: typesExampleTs },
             { file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('types'" },
             { file: 'resources/js/types/index.ts', code: typesTs, focus: 'export interface Todo' },
         ],
         concepts: [
-            '`interface Task { … }` describes the shape of an object. It has no code or constructor, and it disappears when the code runs.',
+            'The first tab runs with `node examples/ts/types.ts`. The tests tab holds the exercises.',
+            '`interface Task { … }` describes the shape of an object, like a DTO with no code or constructor. It disappears when the code runs, and a plain object literal satisfies it.',
             '`lessonSlug?: string` marks an optional field. A `type` alias can describe objects too, and can also name unions.',
-            "A union of string literals, `'new' | 'started' | 'learned'`, works like a backed enum: any other string is a compile error, and the values stay plain strings in JSON.",
-            'Narrowing: inside `if (result.ok)`, TypeScript knows which member of the union you have, so `result.value` is allowed there and `result.error` after it. It is the `match` on an enum from Rust.',
-            'Generics such as `firstOf<T>(items: T[]): T | undefined` are real syntax for what PHPStan writes in `@template` docblocks.',
+            "A union of string literals, `'new' | 'started' | 'learned'`, works like a backed enum cast on a model: any other string is a compile error, and the values travel as plain strings in JSON, just as `$casts` serialises an enum to its value.",
+            'Narrowing: inside `result.ok ? … : …`, TypeScript knows which member of the union you have, so `result.value` is allowed on one side and `result.error` on the other. PHPStan can only check this from the docblock; here it is the type.',
+            'Generics such as `firstOf<T>(items: T[]): T | undefined` are real syntax for what PHPStan writes in `@template` docblocks, like `Collection<int, Task>`.',
             '`Record<string, number>` is an object used as a dictionary, the TypeScript type for `array<string, int>`.',
-            "The app's `types/index.ts` uses all of this: `interface Todo`, and `type Lesson`, a union narrowed on `track`.",
+            "The app's `types/index.ts` is where the API Resource shapes live: `interface Todo` mirrors what the Rust model serialises, and `type Lesson` is a union narrowed on `track`.",
         ],
         exercise:
             "Add `'archived'` to `Status` and run `npm run types:check`. Nothing fails, because `next` returns `'learned'` for anything else. Rewrite `next` as a `switch` with a `never` default, and the new status becomes an error.",
@@ -958,35 +1049,33 @@ function firstOf(array $items): mixed
     {
         track: 'ts-basics',
         slug: 'ts-modules-async',
-        phrase: { from: 'use App\\Models\\Todo;', to: "import type { Todo } from '@/types';" },
+        phrase: { from: 'use Illuminate\\Support\\Facades\\Http;', to: "import { useState } from 'react';" },
         title: 'Modules & async',
         intro: 'Every file is a module that imports what it uses, by path. Work that finishes later, such as a network request, is a Promise that you `await`.',
         php: code`
 namespace App\Support;
 
-use App\Models\Todo;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 
 function fetchTitle(int $id): string
 {
-    if ($id < 1) {
-        throw new RuntimeException('Todo not found');
-    }
-
-    return Http::get("/todos/{$id}")->json('title');
+    return Http::get("https://todos.test/todos/{$id}")->throw()->json('title');
 }
 
 try {
     fetchTitle(0);
-} catch (RuntimeException $e) {
-    $message = $e->getMessage();
+} catch (RequestException $e) {
+    dump($e->getMessage());
 }
 
-Http::pool(fn ($pool) => [
-    $pool->get('/todos/1'),
-    $pool->get('/todos/2'),
-]);`,
+dump(Http::pool(fn (Pool $pool) => [
+    $pool->get('https://todos.test/todos/1'),
+    $pool->get('https://todos.test/todos/2'),
+]));`,
         files: [
+            { file: 'examples/ts/modules-async.ts', code: modulesAsyncTs },
             { file: 'tests/ts_basics.test.ts', code: tsBasicsTs, focus: "describe('async'" },
             {
                 file: 'resources/js/components/todos/TodoPanel.tsx',
@@ -995,13 +1084,14 @@ Http::pool(fn ($pool) => [
             },
         ],
         concepts: [
-            "Each file is a module. `export` makes something public, and `import { useState } from 'react'` pulls it in, like `use` but by path instead of namespace. Nothing is global.",
+            'The first tab runs with `node examples/ts/modules-async.ts`. A short `wait` stands in for the network, so it runs offline. The tests tab holds the exercises.',
+            "Each file is a module. `export` makes something public, and `import { useState } from 'react'` pulls it in, like `use` but by path instead of namespace. Nothing is global, and there are no facades.",
             "`export default` marks a file's main export, which you import without braces. Every Inertia page is an `export default function`.",
             '`import type { Todo }` imports only a type, and it is erased when the code runs.',
-            '`@/` is an alias for `resources/js/`, set in `tsconfig.json`.',
-            'An `async` function returns a `Promise`, a value that arrives later, and `await` waits for it, like `.await` in Rust. Plain PHP blocks instead.',
-            '`Promise.all` waits for several promises at once, like `Http::pool`.',
-            'A rejected promise throws at the `await`, so `try`/`catch` works as in PHP. The caught value is `unknown`, so check `error instanceof Error` before reading `.message`.',
+            '`@/` is an alias for `resources/js/`, set in `tsconfig.json`, much as `App\\` maps to `app/` in `composer.json`.',
+            'An `async` function returns a `Promise`, a value that arrives later, and `await` waits for it, like `.await` in Rust. `Http::get()` simply blocks instead.',
+            '`Promise.all` waits for several promises at once, like `Http::pool` or `Concurrency::run`.',
+            'A rejected promise throws at the `await`, as `->throw()` does for a failed response, so `try`/`catch` works as in PHP. The caught value is `unknown`, so check `error instanceof Error` before reading `.message`.',
         ],
         exercise:
             "Add `fetchTitle(0)` to the `Promise.all` test and run `npm run test:basics`: one failure rejects the whole batch. Then switch to `Promise.allSettled` and assert on each result's `status`.",
