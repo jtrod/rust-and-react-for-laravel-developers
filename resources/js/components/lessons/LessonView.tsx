@@ -74,7 +74,8 @@ export default function LessonView({ lesson, position, trackLength, todo, previo
 
 function PhrasePair({ lesson }: { lesson: Lesson }) {
     const track = TRACKS[lesson.track];
-    const from = lesson.track === 'react' ? lesson.flavor : 'PHP';
+    const from = lesson.track === 'react' ? lesson.flavor : lesson.track === 'rust' ? 'Laravel' : 'PHP';
+    const vue = lesson.track === 'react' ? lesson.vue.phrase : null;
 
     return (
         <dl className="grid max-w-4xl grid-cols-[minmax(0,1fr)] items-baseline gap-x-6 border-y border-rule py-5 sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:gap-y-3">
@@ -83,9 +84,17 @@ function PhrasePair({ lesson }: { lesson: Lesson }) {
                 {lesson.phrase.from}
             </dd>
             <dt className={`font-sans text-sm font-bold ${track.text}`}>{track.to}</dt>
-            <dd className="overflow-x-auto font-mono text-base font-medium whitespace-pre sm:text-xl">
+            <dd
+                className={`overflow-x-auto font-mono text-base font-medium whitespace-pre sm:text-xl ${vue ? 'mb-3 sm:mb-0' : ''}`}
+            >
                 {lesson.phrase.to}
             </dd>
+            {vue && (
+                <>
+                    <dt className="font-sans text-sm font-bold text-vue">Vue</dt>
+                    <dd className="overflow-x-auto font-mono text-sm whitespace-pre text-muted sm:text-base">{vue}</dd>
+                </>
+            )}
         </dl>
     );
 }

@@ -48,6 +48,7 @@ export interface ReactLesson extends LessonBase {
     track: 'react';
     flavor: 'Blade' | 'Livewire' | 'Alpine';
     blade: string;
+    vue: { phrase: string; code: string };
 }
 
 export type Lesson = RustBasicsLesson | RustLesson | TsBasicsLesson | ReactLesson;

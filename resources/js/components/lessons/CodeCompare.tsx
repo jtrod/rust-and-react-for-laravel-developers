@@ -8,28 +8,44 @@ interface Props {
 }
 
 export default function CodeCompare({ lesson }: Props) {
-    const left = leftSide(lesson);
+    const sides = leftSides(lesson);
+    const [chosen, setChosen] = useState(0);
+    const index = Math.min(chosen, sides.length - 1);
     const track = TRACKS[lesson.track];
+    const vue = sides[index].label === 'Vue';
+
+    const tabs = sides.length > 1 && (
+        <Tabs
+            label="Compare with"
+            items={sides.map((side) => side.label)}
+            index={index}
+            onSelect={setChosen}
+            active={`${vue ? 'bg-vue/10 text-vue' : 'bg-php/10 text-php'} font-medium`}
+        />
+    );
 
     return (
         <div className="grid divide-y divide-rule overflow-hidden rounded-md border border-rule bg-surface xl:grid-cols-2 xl:divide-x xl:divide-y-0">
-            <Pane title={left.label} swatch="bg-php">
-                <CodeBlock code={left.code} tall />
+            <Pane title={sides[index].label} swatch={vue ? 'bg-vue' : 'bg-php'} extra={tabs}>
+                <CodeBlock code={sides[index].code} tall />
             </Pane>
             <SourcePane key={lesson.slug} lesson={lesson} title={track.source} />
         </div>
     );
 }
 
-function leftSide(lesson: Lesson): { label: string; code: string } {
+function leftSides(lesson: Lesson): { label: string; code: string }[] {
     switch (lesson.track) {
         case 'rust-basics':
         case 'ts-basics':
-            return { label: 'PHP', code: lesson.php };
+            return [{ label: 'PHP', code: lesson.php }];
         case 'rust':
-            return { label: 'Laravel', code: lesson.laravel };
+            return [{ label: 'Laravel', code: lesson.laravel }];
         case 'react':
-            return { label: lesson.flavor, code: lesson.blade };
+            return [
+                { label: lesson.flavor, code: lesson.blade },
+                { label: 'Vue', code: lesson.vue.code },
+            ];
         default: {
             const unreachable: never = lesson;
             return unreachable;
@@ -43,28 +59,48 @@ function SourcePane({ lesson, title }: { lesson: Lesson; title: string }) {
     const track = TRACKS[lesson.track];
 
     const tabs = (
-        <div role="tablist" aria-label="Files" className="flex flex-wrap gap-1">
-            {lesson.files.map((file, i) => (
-                <button
-                    key={file.file}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === index}
-                    onClick={() => setIndex(i)}
-                    className={`rounded px-2 py-0.5 font-mono text-xs ${
-                        i === index ? `${track.tint} ${track.text} font-medium` : 'text-muted hover:text-ink'
-                    }`}
-                >
-                    {file.file}
-                </button>
-            ))}
-        </div>
+        <Tabs
+            label="Files"
+            items={lesson.files.map((file) => file.file)}
+            index={index}
+            onSelect={setIndex}
+            active={`${track.tint} ${track.text} font-medium`}
+        />
     );
 
     return (
         <Pane title={title} swatch={track.bar} extra={tabs}>
             <CodeBlock code={source.code} focus={source.focus} highlight={`${track.wash} ${track.border}`} tall />
         </Pane>
+    );
+}
+
+interface TabsProps {
+    label: string;
+    items: string[];
+    index: number;
+    onSelect: (index: number) => void;
+    active: string;
+}
+
+function Tabs({ label, items, index, onSelect, active }: TabsProps) {
+    return (
+        <div role="tablist" aria-label={label} className="flex flex-wrap gap-1">
+            {items.map((item, i) => (
+                <button
+                    key={item}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === index}
+                    onClick={() => onSelect(i)}
+                    className={`rounded px-2 py-0.5 font-mono text-xs ${
+                        i === index ? active : 'text-muted hover:text-ink'
+                    }`}
+                >
+                    {item}
+                </button>
+            ))}
+        </div>
     );
 }
 

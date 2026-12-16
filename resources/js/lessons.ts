@@ -37,6 +37,12 @@ import type { Lesson, LessonStatus, Todo } from '@/types';
 
 const code = (strings: TemplateStringsArray, ...values: unknown[]) => String.raw(strings, ...values).trim();
 
+// Vue snippets contain template literals, so their backticks and ${ arrive escaped.
+const vue = (strings: TemplateStringsArray, ...values: unknown[]) =>
+    code(strings, ...values)
+        .replaceAll('\\`', '`')
+        .replaceAll('\\${', '${');
+
 const MIGRATION = 'database/migrations/2026_12_13_154655_create_todos_table.rs';
 
 export const lessons: Lesson[] = [
@@ -1120,6 +1126,33 @@ dump(Http::pool(fn (Pool $pool) => [
 <li @class(['line-through' => $todo->completed_at])>
     {{ $todo->title }}
 </li>`,
+        vue: {
+            phrase: '<TodoItem :todo="todo" />',
+            code: vue`
+<!-- resources/js/pages/Todos/Index.vue -->
+<script setup lang="ts">
+import TodoItem from '@/components/todos/TodoItem.vue';
+import AppLayout from '@/layouts/AppLayout.vue';
+import type { Todo } from '@/types';
+
+defineProps<{ todos: Todo[] }>();
+</script>
+
+<template>
+    <AppLayout title="Todos">
+        <ul>
+            <TodoItem v-for="todo in todos" :key="todo.id" :todo="todo" />
+        </ul>
+    </AppLayout>
+</template>
+
+<!-- resources/js/components/todos/TodoItem.vue -->
+<template>
+    <li :class="{ 'line-through': todo.completed_at }">
+        {{ todo.title }}
+    </li>
+</template>`,
+        },
         files: [
             {
                 file: 'resources/js/pages/Todos/Index.tsx',
@@ -1138,6 +1171,8 @@ dump(Http::pool(fn (Pool $pool) => [
             'It is `className`, not `class`, because JSX is JavaScript. Conditional classes are a template string, which plays the role of `@class([…])`.',
             '`<>…</>` is a fragment: a wrapper that renders nothing, used to return several elements.',
             '`inertia::render("Todos/Index", …)` in Rust loads `resources/js/pages/Todos/Index.tsx`. It is `view(\'todos.index\')` for Inertia.',
+            'In Vue the same component is a `.vue` file with a `<template>`, so it reads like Blade: `{{ todo.title }}` and `:class="{ \u2026 }"` (\u2248 `@class`). React has no template language; the markup is a JavaScript expression, which is why `class` becomes `className` and loops become `.map()`.',
+            '`inertia::render("Todos/Index", \u2026)` would load `Todos/Index.vue` with the Vue adapter. The Rust side does not change when you swap React for Vue.',
         ],
         exercise:
             'In `TodoItem.tsx`, show the creation date under the title with `{new Date(todo.created_at).toLocaleDateString()}`. Vite hot-reloads it instantly.',
@@ -1165,6 +1200,34 @@ dump(Http::pool(fn (Pool $pool) => [
     <head><title>{{ $title }}</title></head>
     <body>{{ $slot }}</body>
 </html>`,
+        vue: {
+            phrase: 'const { todo } = defineProps<{ todo: Todo }>();',
+            code: vue`
+<!-- resources/js/components/todos/TodoItem.vue -->
+<script setup lang="ts">
+import type { Todo } from '@/types';
+
+const { todo } = defineProps<{ todo: Todo }>();
+</script>
+
+<template>
+    <li>{{ todo.title }}</li>
+</template>
+
+<!-- resources/js/layouts/AppLayout.vue -->
+<script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
+
+defineProps<{ title: string }>();
+</script>
+
+<template>
+    <Head :title="title" />
+    <main>
+        <slot />
+    </main>
+</template>`,
+        },
         files: [
             {
                 file: 'resources/js/components/todos/TodoItem.tsx',
@@ -1188,6 +1251,8 @@ dump(Http::pool(fn (Pool $pool) => [
             '`interface Todo` mirrors the Rust `struct Todo`. A Rust `Option<String>` arrives as JSON `null`, so the TS type is `string | null`. `lesson_slug?: string` would mean "the key may be missing", which is a different thing.',
             '`children` is `{{ $slot }}`: whatever you nest between `<AppLayout>` tags.',
             "`<Head title=…>` sets the document title, like `@section('title')`.",
+            '`defineProps<{ todo: Todo }>()` is the Vue spelling of `({ todo }: Props)`. Both are a typed `@props`, and in both a child never writes to its props.',
+            "`children` is Vue's default `<slot />` and Blade's `{{ $slot }}`. Named slots (`<template #header>`, `<x-slot:header>`) become ordinary props in React, like `header` on `AppLayout`.",
         ],
         exercise:
             'Delete `title: string;` from `interface Todo` and run `npm run types:check`. Every `todo.title` lights up, like a missing struct field in Rust. Restore it. Then notice that changing `string | null` to `string` would produce no error: TypeScript trusts what you declare, so keeping it in sync with Rust is your job.',
@@ -1212,6 +1277,24 @@ dump(Http::pool(fn (Pool $pool) => [
 @if ($todo->lesson_slug)
     <a href="/lessons#lesson={{ $todo->lesson_slug }}">Open lesson →</a>
 @endif`,
+        vue: {
+            phrase: '<TodoItem v-for="todo in todos" :key="todo.id" :todo="todo" />',
+            code: vue`
+<!-- resources/js/components/todos/TodoPanel.vue -->
+<template>
+    <ul v-if="visible.length > 0">
+        <TodoItem v-for="todo in visible" :key="todo.id" :todo="todo" />
+    </ul>
+    <p v-else>Nothing here yet.</p>
+</template>
+
+<!-- resources/js/components/todos/TodoItem.vue -->
+<template>
+    <Link v-if="todo.lesson_slug" :href="lessonHref(todo.lesson_slug)">
+        Open lesson
+    </Link>
+</template>`,
+        },
         files: [
             {
                 file: 'resources/js/components/todos/TodoPanel.tsx',
@@ -1229,6 +1312,8 @@ dump(Http::pool(fn (Pool $pool) => [
             "`key={todo.id}` tells React which row is which between renders, like `wire:key`. Without a stable key, React can attach one row's state to another.",
             '`@forelse/@empty` becomes a ternary: `condition ? <ul>…</ul> : <p>…</p>`.',
             '`@if` without an `else` becomes `{condition && <a>…</a>}`. Watch out: `{0 && …}` renders a literal `0`.',
+            'Vue keeps directives: `v-for` with `:key` is `@foreach` with `wire:key`, and `v-if`/`v-else` is `@if`/`@else`. React has none, so the same logic is `.map()`, a ternary and `&&`.',
+            'Keys matter for the same reason in all three: Vue, React and Livewire match rows between renders by key, not by position.',
         ],
         exercise:
             'In `TodoPanel.tsx`, change `key={todo.id}` to `key={index}` using `visible.map((todo, index) => …)`. Double-click a todo to edit it, then delete the todo above it: the edit box jumps to the wrong row. Revert.',
@@ -1251,6 +1336,27 @@ dump(Http::pool(fn (Pool $pool) => [
 
     <input x-show="editing" @keydown.escape="editing = false">
 </li>`,
+        vue: {
+            phrase: 'const editing = ref(false);',
+            code: vue`
+<!-- resources/js/components/todos/TodoItem.vue -->
+<script setup lang="ts">
+import { ref } from 'vue';
+
+const editing = ref(false);
+
+function edit() {
+    editing.value = true;
+}
+</script>
+
+<template>
+    <li>
+        <span v-if="!editing" @dblclick="edit">{{ todo.title }}</span>
+        <input v-else @keydown.esc="editing = false" />
+    </li>
+</template>`,
+        },
         files: [
             {
                 file: 'resources/js/components/todos/TodoItem.tsx',
@@ -1265,6 +1371,9 @@ dump(Http::pool(fn (Pool $pool) => [
             '`onDoubleClick={edit}` is `@dblclick`. Pass the function; do not call it, because `onClick={edit()}` would run during render.',
             'Rules of hooks: call `useState` and `useEffect` at the top level of a component, never inside an `if` or a loop. React matches hooks by call order.',
             'Never mutate state with `todos.push(x)`. Create a new value with `[...todos, x]` so React notices the change.',
+            "`ref(false)` is Vue's `useState(false)`, but you change it by assigning: `editing.value = true` in the script, `editing = false` in the template. Vue tracks the assignment and updates only what read the value; React needs the setter and re-runs the whole component function.",
+            "Vue's `@dblclick` and `@keydown.esc` are Alpine's syntax. React spells them `onDoubleClick` and `onKeyDown`, and checks `event.key === 'Escape'` itself.",
+            'Vue has no rules of hooks. `setup` runs once per component, so a `ref()` inside an `if` is fine there; React calls the component again on every render and matches hooks by call order.',
         ],
         exercise:
             'Add `const [hovered, setHovered] = useState(false)`, set it with `onMouseEnter`/`onMouseLeave` on the `<li>`, and use it to show the delete button instead of the `group-hover` class.',
@@ -1291,6 +1400,41 @@ dump(Http::pool(fn (Pool $pool) => [
 
 {{-- Livewire: two-way binding --}}
 <input wire:model="title">`,
+        vue: {
+            phrase: '<input v-model="form.title" />',
+            code: vue`
+<!-- resources/js/components/todos/NewTodoForm.vue -->
+<script setup lang="ts">
+import { Form } from '@inertiajs/vue3';
+</script>
+
+<template>
+    <Form action="/todos" method="post" reset-on-success #default="{ errors, processing }">
+        <input name="title" placeholder="Add a todo" />
+        <button type="submit" :disabled="processing">Add</button>
+        <p v-if="errors.title">{{ errors.title }}</p>
+    </Form>
+</template>
+
+<!-- resources/js/components/todos/TodoItem.vue -->
+<script setup lang="ts">
+import { useForm } from '@inertiajs/vue3';
+
+const { todo } = defineProps<{ todo: Todo }>();
+const form = useForm({ title: todo.title });
+
+function save() {
+    form.patch(\`/todos/\${todo.id}\`, { preserveScroll: true });
+}
+</script>
+
+<template>
+    <form @submit.prevent="save">
+        <input v-model="form.title" />
+        <p v-if="form.errors.title">{{ form.errors.title }}</p>
+    </form>
+</template>`,
+        },
         files: [
             {
                 file: 'resources/js/components/todos/NewTodoForm.tsx',
@@ -1309,6 +1453,8 @@ dump(Http::pool(fn (Pool $pool) => [
             'Uncontrolled input: `<Form>` reads `name="title"` from the DOM on submit, like a classic HTML form.',
             'Controlled input, used by the inline edit: `useForm` holds `data.title`, `value=` displays it and `onChange` writes every keystroke back. This is what `wire:model` does, minus the server round-trip.',
             '`resetOnSuccess` clears the field after a successful submit; `processing` disables the button while the request runs.',
+            'The Inertia Vue adapter has the same `<Form>` and `useForm`. Its `<Form>` hands `errors` and `processing` to a scoped slot, `#default="{ errors }"`, where React passes them to a render-prop function.',
+            '`v-model="form.title"` is `wire:model` without the round-trip. React has no two-way binding, so the controlled input pairs `value=` with `onChange` by hand, and `@submit.prevent` becomes the `event.preventDefault()` in `save`.',
         ],
         exercise:
             'Submit an empty todo and read the error: it is the Rust validation message. Then paste 300 characters and watch `max_length(255)` reject it.',
@@ -1337,6 +1483,35 @@ dump(Http::pool(fn (Pool $pool) => [
     @method('DELETE')
     <button>×</button>
 </form>`,
+        vue: {
+            phrase: '<input type="checkbox" :checked="done" @change="toggle" />',
+            code: vue`
+<!-- resources/js/components/todos/TodoItem.vue -->
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+import type { Todo } from '@/types';
+
+const { todo } = defineProps<{ todo: Todo }>();
+const done = computed(() => todo.completed_at !== null);
+
+function toggle() {
+    const url = \`/todos/\${todo.id}/completion\`;
+
+    if (done.value) {
+        router.delete(url, { preserveScroll: true });
+    } else {
+        router.post(url, {}, { preserveScroll: true });
+    }
+}
+</script>
+
+<template>
+    <input type="checkbox" :checked="done" @change="toggle" />
+    <button @click="router.delete(\`/todos/\${todo.id}\`, { preserveScroll: true })">×</button>
+</template>`,
+        },
         files: [
             {
                 file: 'resources/js/components/todos/TodoItem.tsx',
@@ -1350,6 +1525,7 @@ dump(Http::pool(fn (Pool $pool) => [
             '`preserveScroll: true` keeps your place when the page re-renders after the redirect.',
             'Real `DELETE` and `PATCH` requests: no `@method` spoofing.',
             "The URLs here are hand-written strings. Compare Rust's `redirect!(todos::index)`, which cannot go stale.",
+            '`router` from `@inertiajs/vue3` is the same object with the same `post`, `patch` and `delete`, so this lesson barely changes in Vue: `@change` instead of `onChange`, `:checked` instead of `checked={\u2026}`. The Rust handlers cannot tell which adapter sent the request.',
         ],
         exercise:
             'Open DevTools → Network and tick a todo. Follow the POST to `/todos/{id}/completion`, the 302 to `/todos`, and the JSON page response carrying the fresh `todos` prop.',
@@ -1379,6 +1555,33 @@ class TodoList extends Component
         };
     }
 }`,
+        vue: {
+            phrase: 'const visible = computed(() => ({ all: todos, active, done })[filter.value]);',
+            code: vue`
+<!-- resources/js/components/todos/TodoPanel.vue -->
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+
+import TodoFilters from '@/components/todos/TodoFilters.vue';
+import type { Filter, Todo } from '@/types';
+
+const { todos } = defineProps<{ todos: Todo[] }>();
+const filter = ref<Filter>('all');
+
+const active = computed(() => todos.filter((todo) => todo.completed_at === null));
+const done = computed(() => todos.filter((todo) => todo.completed_at !== null));
+const visible = computed(() => ({ all: todos, active: active.value, done: done.value })[filter.value]);
+</script>
+
+<template>
+    <TodoFilters v-model="filter" />
+</template>
+
+<!-- resources/js/components/todos/TodoFilters.vue -->
+<script setup lang="ts">
+const filter = defineModel<Filter>({ required: true });
+</script>`,
+        },
         files: [
             {
                 file: 'resources/js/components/todos/TodoPanel.tsx',
@@ -1397,6 +1600,8 @@ class TodoList extends Component
             'Lifting state up: `TodoFilters` does not own the filter; `TodoPanel` does, and passes `value` and an `onChange` callback down, and children talk to parents through callbacks.',
             '`useMemo` caches an expensive calculation between renders. Filtering a few dozen todos is cheap, so plain variables are clearer.',
             "`type Filter = 'all' | 'active' | 'done'` is a string-literal union, TypeScript's lightweight enum, so `setFilter('finished')` is a type error.",
+            '`computed()` is the Vue twin of `#[Computed]`: it caches the value and recomputes only when `todos` or `filter` change. React has no cache by default; it recomputes on every render, and `useMemo` is the opt-in cache.',
+            'Lifting state up is `v-model` on a component in Vue, with `defineModel()` in the child, much like `wire:model` on a nested Livewire component. React writes out both halves: `value` down and `onChange` up.',
         ],
         exercise:
             'Add a `lessons` filter: extend `Filter`, add it to `FILTERS`, then run `npm run types:check` and let the errors in `TodoPanel.tsx` guide you to every place that needs it.',
@@ -1421,6 +1626,45 @@ class TodoList extends Component
 {{-- Livewire --}}
 #[Url]
 public string $lesson = 'rust-tooling';`,
+        vue: {
+            phrase: 'onMounted(() => { \u2026 }); watch(slug, \u2026);',
+            code: vue`
+// resources/js/composables/useSelectedLesson.ts
+import { onMounted, onUnmounted, ref, watch } from 'vue';
+
+export function useSelectedLesson(fallback: string) {
+    const slug = ref(fallback);
+
+    function readHash() {
+        if (window.location.hash.startsWith('#lesson=')) {
+            slug.value = window.location.hash.slice('#lesson='.length);
+        }
+    }
+
+    onMounted(() => {
+        slug.value = window.localStorage.getItem('selected-lesson') ?? fallback;
+        readHash();
+        window.addEventListener('hashchange', readHash);
+    });
+
+    onUnmounted(() => window.removeEventListener('hashchange', readHash));
+
+    watch(slug, (next) => window.localStorage.setItem('selected-lesson', next));
+
+    return slug;
+}
+
+<!-- resources/js/components/lessons/CodeCompare.vue -->
+<script setup lang="ts">
+import { useTemplateRef } from 'vue';
+
+const container = useTemplateRef<HTMLPreElement>('code');
+</script>
+
+<template>
+    <pre ref="code">…</pre>
+</template>`,
+        },
         files: [
             {
                 file: 'resources/js/hooks/useSelectedLesson.ts',
@@ -1444,6 +1688,8 @@ public string $lesson = 'rust-tooling';`,
             'An effect that only copies one state into another causes an extra render with a stale value.',
             "`useRef` holds a DOM element or value across renders without causing one. `CodeCompare` uses it to scroll the code to the focus line, like Alpine's `x-ref`.",
             'A custom hook such as `useSelectedLesson` is just a function that calls hooks. It makes the logic reusable, a bit like a Livewire trait.',
+            'Vue splits `useEffect` into named hooks: `onMounted` and `onUnmounted` for setup and cleanup, and `watch(slug, \u2026)` for "run when this changes". React folds all three into `useEffect`, its cleanup function and its dependency array.',
+            "`useTemplateRef('code')` with `ref=\"code\"` is `useRef` with `ref={container}`, and Alpine's `x-ref`. A Vue composable is a React custom hook: both are plain functions whose names start with `use`.",
         ],
         exercise:
             "In `LessonView`, add `const [heading, setHeading] = useState(''); useEffect(() => setHeading(lesson.title), [lesson]);` and render `heading` in the `<h1>`. Switch lessons and notice the flash of the old title. Then replace it with `const heading = lesson.title;`.",
@@ -1470,6 +1716,26 @@ public function share(Request $request): array
 
 // Blade-only apps
 View::share('name', config('app.name'));`,
+        vue: {
+            phrase: 'const page = usePage<SharedProps>();',
+            code: vue`
+<!-- resources/js/layouts/AppLayout.vue -->
+<script setup lang="ts">
+import { Head, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+import type { SharedProps } from '@/types';
+
+const { title } = defineProps<{ title: string }>();
+const page = usePage<SharedProps>();
+const name = computed(() => page.props.name);
+</script>
+
+<template>
+    <Head :title="\`\${title} | \${name}\`" />
+    <p>{{ $page.props.name }}</p>
+</template>`,
+        },
         files: [
             {
                 file: 'src/http/middleware/handle_inertia_requests.rs',
@@ -1495,8 +1761,10 @@ View::share('name', config('app.name'));`,
         concepts: [
             'Shared props are set once in Rust, in `HandleInertiaRequests::share`, and arrive on every page. `usePage<SharedProps>().props.name` reads them anywhere.',
             'The boundary is JSON: Rust struct → serde → JSON → TS interface. Nothing checks that the two sides agree, so keep `SharedProps` and `Todo` in step with the Rust code.',
-            "`type Lesson = RustLesson | ReactLesson` is a discriminated union on `track`, TypeScript's version of a Rust `enum` with data. Each variant carries different fields (`laravel` vs `blade`).",
+            "`type Lesson = RustLesson | ReactLesson` is a discriminated union on `track`, TypeScript's version of a Rust `enum` with data. Each variant carries different fields: `laravel` for the backend track, `blade` and `vue` for this one.",
             '`switch (lesson.track)` narrows the type in each case, like `match`. The `never` default makes it exhaustive: add another track and it stops compiling, just like a missing `match` arm in Rust.',
+            'In Vue, `usePage()` returns a reactive page, so you read `page.props.name` inside `computed()`, or straight from `$page.props` in a template. React re-renders on every visit, so `usePage().props` can simply be destructured.',
+            'Discriminated unions and `never` checks work the same in a Vue `<script setup lang="ts">`. Type-check `.vue` files with `vue-tsc` instead of `tsc`.',
         ],
         exercise:
             'Finish the lesson-11 exercise: add `tagline: string` to `SharedProps` and render it in `AppLayout`. Then add another member to the `Lesson` union and watch the `never` check in `CodeCompare` fail.',

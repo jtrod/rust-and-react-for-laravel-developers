@@ -11,6 +11,7 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "test:basics": "node --test tests/ts_basics.test.ts",
+        "test:lessons": "vp test run resources/js/lessons.test.ts",
         "examples": "for f in examples/ts/*.ts; do node \"$f\" > /dev/null || exit 1; done",
         "check": "vp check",
         "check:fix": "vp check --fix"

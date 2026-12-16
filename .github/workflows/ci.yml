@@ -81,5 +81,8 @@ jobs:
             - name: TypeScript basics
               run: npm run test:basics && npm run examples
 
+            - name: Lesson anchors
+              run: npm run test:lessons
+
             - name: Build assets
               run: npm run build
